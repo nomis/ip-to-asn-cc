@@ -17,9 +17,9 @@
 
 use anyhow::Error;
 use arrayvec::ArrayVec;
+use core::slice;
 use duplicate::duplicate_item;
 use memmap2::{Advice, Mmap};
-use more_asserts::assert_lt;
 use static_assertions::const_assert_eq;
 use std::cmp::Reverse;
 #[allow(unused_imports)]
@@ -85,18 +85,16 @@ impl record_type {
 	}
 }
 
-pub struct Ip4Database {
+pub struct Ip4Database<'a> {
 	#[allow(unused)]
 	map: Mmap,
-	total: usize,
-	records: *const Ip4Record,
+	records: &'a [Ip4Record],
 }
 
-pub struct Ip6Database {
+pub struct Ip6Database<'a> {
 	#[allow(unused)]
 	map: Mmap,
-	total: usize,
-	records: *const Ip6Record,
+	records: &'a [Ip6Record],
 }
 
 #[derive(Debug)]
@@ -107,8 +105,8 @@ pub struct IpLookup {
 
 #[duplicate_item(
 	db_type ip_addr_type record_type cidr_max cidr_range;
-	[Ip4Database] [Ipv4Addr] [Ip4Record] [32] [7..=32];
-	[Ip6Database] [Ipv6Addr] [Ip6Record] [128] [8..=64];
+	[Ip4Database<'_>] [Ipv4Addr] [Ip4Record] [32] [7..=32];
+	[Ip6Database<'_>] [Ipv6Addr] [Ip6Record] [128] [8..=64];
 )]
 impl db_type {
 	pub fn new(path: impl AsRef<Path>) -> Result<Self, Error> {
@@ -119,25 +117,14 @@ impl db_type {
 		map.advise(Advice::Random)?;
 		map.advise(Advice::WillNeed)?;
 
-		let total = map.len() / size_of::<record_type>();
-		let records = map.as_ref().as_ptr().cast::<record_type>();
+		let records = unsafe {
+			slice::from_raw_parts(
+				map.as_ref().as_ptr().cast::<record_type>(),
+				map.len() / size_of::<record_type>(),
+			)
+		};
 
-		Ok(Self {
-			map,
-			total,
-			records,
-		})
-	}
-
-	fn record(&self, at: usize) -> Result<record_type, Error> {
-		assert_lt!(
-			at,
-			self.total,
-			"Record {} out of range 0-{}",
-			at,
-			self.total
-		);
-		Ok(unsafe { self.records.wrapping_add(at).read() })
+		Ok(Self { map, records })
 	}
 
 	fn ip_address_mask(ip_address: &ip_addr_type) -> [ip_addr_type; cidr_max + 1] {
@@ -183,6 +170,8 @@ impl db_type {
 		f: &mut impl FnMut(&record_type),
 	) -> Result<(), Error> {
 		let mut records = Vec::<&record_type>::new();
+
+		//self.records.binary_search();
 
 		//f(&self.record(0)?);
 		//f(&self.record(200)?);
