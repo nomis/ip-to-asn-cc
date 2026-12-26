@@ -22,6 +22,7 @@ use Socket qw(AF_UNSPEC AF_INET AF_INET6 inet_pton);
 my $af = AF_UNSPEC;
 my $regex;
 my $cidr_max = 0;
+my $u16_max = 2**16 - 1;
 my $u32_max = 2**32 - 1;
 
 if ($ARGV[0] eq "4") {
@@ -45,7 +46,7 @@ foreach (<STDIN>) {
 		# $3 = subnet
 		# $4 = count
 		if ($3 >= 0 && $3 <= $cidr_max && $1 <= $u32_max) {
-			print(inet_pton($af, $2).pack("CnN", $3, $4 <= $u32_max ? $4 : $u32_max, $1));
+			print(inet_pton($af, $2).pack("CCsL", $3, 0, $4 <= $u16_max ? $4 : $u16_max, $1 <= $u32_max ? $1 : $u32_max));
 		}
 	}
 }
