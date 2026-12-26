@@ -27,12 +27,12 @@ edition = "2024"
 copyright-years = "2026"
 
 [dependencies]
-anyhow = "1.0.95"
+anyhow = "1.0.105"
 arrayvec = "0.7.9"
-clap = { version = "4.5.27", features = ["derive", "help", "string", "wrap_help"] }
-derive_more = { version = "2.0.1", features = ["constructor", "debug"] }
+clap = { version = "4.6.10", features = ["derive", "help", "string", "wrap_help"] }
+derive_more = { version = "2.1.1", features = ["constructor", "debug"] }
 duplicate = "2.0.1"
-log = "0.4.25"
-memmap2 = "0.9.5"
+log = "0.4.35"
+memmap2 = "0.9.12"
 static_assertions = "1.1.0"
 stderrlog = "0.6.0"

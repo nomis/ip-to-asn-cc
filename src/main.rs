@@ -48,32 +48,34 @@ fn main() -> ExitCode {
 
 	stderrlog::new()
 		.module(module_path!())
-		.verbosity(2)
+		.verbosity(usize::from(args.debug) + 2)
 		.init()
 		.unwrap();
 
-	let lookup = lookup(&args.database, &args.ip_address);
+	if let Some(address) = args.lookup {
+		match lookup(&args.database, &address) {
+			Ok(lookup) => {
+				let country = match lookup.country {
+					Some(country) => country,
+					None => "ZZ".to_owned(),
+				};
+				let asns = lookup
+					.asn
+					.iter()
+					.map(|asn| format!("AS{}", asn))
+					.collect::<Vec<String>>()
+					.join(" ");
 
-	match lookup {
-		Ok(lookup) => {
-			let country = match lookup.country {
-				Some(country) => country,
-				None => "ZZ".to_owned(),
-			};
-			let asns = lookup
-				.asn
-				.iter()
-				.map(|asn| format!("AS{}", asn))
-				.collect::<Vec<String>>()
-				.join(" ");
+				println!("{}\t{}", country, asns);
+				ExitCode::SUCCESS
+			}
 
-			println!("{}\t{}", country, asns);
-			ExitCode::SUCCESS
+			Err(err) => {
+				println!("Error: {:?}", err);
+				ExitCode::FAILURE
+			}
 		}
-
-		Err(err) => {
-			println!("Error: {:?}", err);
-			ExitCode::FAILURE
-		}
+	} else {
+		ExitCode::FAILURE
 	}
 }

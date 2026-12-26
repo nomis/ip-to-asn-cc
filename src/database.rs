@@ -19,6 +19,7 @@ use anyhow::Error;
 use arrayvec::ArrayVec;
 use core::slice;
 use duplicate::duplicate_item;
+use log::{Level, log_enabled};
 use memmap2::{Advice, Mmap};
 use static_assertions::const_assert_eq;
 use std::cmp::{Ordering, Reverse};
@@ -128,9 +129,9 @@ pub struct IpLookup {
 }
 
 #[duplicate_item(
-	db_type ip_addr_type record_type ip_net_type cidr_max cidr_range;
-	[Ip4Database<'_>] [Ipv4Addr] [Ip4Record] [Ip4Net] [32] [(7..=32)];
-	[Ip6Database<'_>] [Ipv6Addr] [Ip6Record] [Ip6Net] [128] [(8..=64)];
+	db_type ip_addr_type record_type ip_net_type cidr_max cidr_from cidr_to;
+	[Ip4Database<'_>] [Ipv4Addr] [Ip4Record] [Ip4Net] [32] [7] [32];
+	[Ip6Database<'_>] [Ipv6Addr] [Ip6Record] [Ip6Net] [128] [8] [64];
 )]
 impl db_type {
 	pub fn new(path: impl AsRef<Path>) -> Result<Self, Error> {
@@ -151,9 +152,9 @@ impl db_type {
 		Ok(Self { map, records })
 	}
 
-	fn ip_address_mask(ip_address: &ip_addr_type) -> [ip_net_type; cidr_max + 1] {
+	fn ip_address_mask_nets(ip_address: &ip_addr_type) -> [ip_net_type; cidr_to + 1] {
 		let mut octets = ip_address.octets();
-		let mut ip_addresses = ArrayVec::<ip_net_type, { cidr_max + 1 }>::new();
+		let mut ip_nets = ArrayVec::<ip_net_type, { cidr_to + 1 }>::new();
 
 		for subnet in (0..=cidr_max).rev() {
 			if subnet < cidr_max {
@@ -164,15 +165,18 @@ impl db_type {
 					.unbounded_shl(shift_bits);
 			}
 
-			ip_addresses.push(ip_net_type::new(
-				ip_addr_type::from_octets(octets),
-				subnet as u8,
-			));
+			if subnet <= cidr_to {
+				let ip_net = ip_net_type::new(ip_addr_type::from_octets(octets), subnet as u8);
+
+				log::trace!("ip_address_mask_nets: [{subnet}]={ip_net:?}");
+
+				ip_nets.push(ip_net);
+			}
 		}
 
-		let mut ip_addresses = ip_addresses.into_inner().unwrap();
-		ip_addresses.reverse();
-		ip_addresses
+		let mut ip_nets = ip_nets.into_inner().unwrap();
+		ip_nets.reverse();
+		ip_nets
 	}
 
 	fn for_matches(
@@ -180,10 +184,10 @@ impl db_type {
 		ip_address: &ip_addr_type,
 		f: &mut impl FnMut(&record_type),
 	) -> Result<(), Error> {
-		let ip_addresses = Self::ip_address_mask(ip_address);
+		let ip_addresses = Self::ip_address_mask_nets(ip_address);
 
 		#[allow(clippy::needless_range_loop)]
-		for subnet in cidr_range.rev() {
+		for subnet in (cidr_from..=cidr_to).rev() {
 			self.for_matches_one_subnet(&ip_addresses[subnet], f)?;
 		}
 
@@ -211,6 +215,12 @@ impl db_type {
 				.skip(index + 1)
 				.take_while(|record| *record == ip_net);
 			let mut records = before.chain(after).collect::<Vec<&record_type>>();
+
+			if log_enabled!(Level::Debug) {
+				for record in &records {
+					log::debug!("for_matches_one_subnet: {record:?}");
+				}
+			}
 
 			records.sort_by_key(|v| (v.flags, Reverse(v.count), v.data));
 

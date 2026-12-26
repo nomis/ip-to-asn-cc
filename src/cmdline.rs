@@ -30,12 +30,12 @@ pub struct Args {
 	pub database: PathBuf,
 
 	/// Lookup IP address
-	#[arg(value_names = ["ADDRESS"],
+	#[arg(short, long, value_names = ["ADDRESS"],
 		value_parser = |s: &str| IpAddr::from_str(s),
 	)]
-	pub ip_address: IpAddr,
+	pub lookup: Option<IpAddr>,
 
 	/// Debug logging
 	#[arg(short, long, action = clap::ArgAction::Count)]
-	pub verbose: u8,
+	pub debug: u8,
 }
