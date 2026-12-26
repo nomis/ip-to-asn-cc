@@ -21,9 +21,8 @@ use core::slice;
 use duplicate::duplicate_item;
 use memmap2::{Advice, Mmap};
 use static_assertions::const_assert_eq;
-use std::cmp::Reverse;
-#[allow(unused_imports)]
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::cmp::{Ordering, Reverse};
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::Path;
 use std::{collections::HashSet, fs::File};
 
@@ -33,11 +32,16 @@ enum IpData {
 	CountryCode(String),
 }
 
+#[duplicate_item(
+	record_type ip_addr_type ip_addr_bytes;
+	[Ip4Record] [Ipv4Addr] [4];
+	[Ip6Record] [Ipv6Addr] [16];
+)]
 #[derive(derive_more::Debug)]
 #[repr(C, align(4))]
-struct Ip4Record {
-	#[debug("{:?}/{}", Ipv4Addr::from_bits(u32::from_be(*address)), subnet)]
-	address: u32,
+struct record_type {
+	#[debug("{:?}/{}", ip_addr_type::from_octets(*address), subnet)]
+	address: [u8; ip_addr_bytes],
 	#[debug(skip)]
 	subnet: u8,
 	#[debug(skip)]
@@ -48,30 +52,9 @@ struct Ip4Record {
 }
 
 const_assert_eq!(size_of::<Ip4Record>(), 12);
-
-#[derive(derive_more::Debug)]
-#[repr(C, align(8))]
-struct Ip6Record {
-	#[debug("{:?}/{}", Ipv6Addr::from_bits(
-		(u64::from_be(address[0]) as u128) << 64
-			| u64::from_be(address[1]) as u128), subnet)]
-	address: [u64; 2],
-	#[debug(skip)]
-	subnet: u8,
-	#[debug(skip)]
-	flags: u8,
-	count: u16,
-	#[debug("{:?}", self.data())]
-	data: u32,
-}
-
 const_assert_eq!(size_of::<Ip6Record>(), 24);
 
-#[duplicate_item(
-	record_type;
-	[Ip4Record];
-	[Ip6Record];
-)]
+#[duplicate_item(record_type; [Ip4Record]; [Ip6Record])]
 impl record_type {
 	fn data(&self) -> Option<IpData> {
 		match self.flags {
@@ -82,6 +65,47 @@ impl record_type {
 			)),
 			_ => None,
 		}
+	}
+}
+
+#[duplicate_item(
+	ip_net_type ip_addr_bytes ip_addr_type;
+	[Ip4Net] [4] [Ipv4Addr];
+	[Ip6Net] [16] [Ipv6Addr];
+)]
+#[derive(derive_more::Debug)]
+struct ip_net_type {
+	#[debug("{:?}/{}", ip_addr_type::from_octets(*address), subnet)]
+	address: [u8; ip_addr_bytes],
+	#[debug(skip)]
+	subnet: u8,
+}
+
+#[duplicate_item(ip_addr_type ip_net_type; [Ipv4Addr] [Ip4Net]; [Ipv6Addr] [Ip6Net])]
+impl ip_net_type {
+	pub fn new(address: ip_addr_type, subnet: u8) -> Self {
+		Self {
+			address: address.octets(),
+			subnet,
+		}
+	}
+}
+
+#[duplicate_item(record_type ip_net_type; [Ip4Record] [Ip4Net]; [Ip6Record] [Ip6Net])]
+impl PartialEq<ip_net_type> for record_type {
+	fn eq(&self, other: &ip_net_type) -> bool {
+		self.address == other.address && self.subnet == other.subnet
+	}
+}
+
+#[duplicate_item(record_type ip_net_type; [Ip4Record] [Ip4Net]; [Ip6Record] [Ip6Net])]
+impl PartialOrd<ip_net_type> for record_type {
+	fn partial_cmp(&self, other: &ip_net_type) -> Option<Ordering> {
+		Some(
+			self.address
+				.cmp(&other.address)
+				.then(self.subnet.cmp(&other.subnet)),
+		)
 	}
 }
 
@@ -104,9 +128,9 @@ pub struct IpLookup {
 }
 
 #[duplicate_item(
-	db_type ip_addr_type record_type cidr_max cidr_range;
-	[Ip4Database<'_>] [Ipv4Addr] [Ip4Record] [32] [7..=32];
-	[Ip6Database<'_>] [Ipv6Addr] [Ip6Record] [128] [8..=64];
+	db_type ip_addr_type record_type ip_net_type cidr_max cidr_range;
+	[Ip4Database<'_>] [Ipv4Addr] [Ip4Record] [Ip4Net] [32] [(7..=32)];
+	[Ip6Database<'_>] [Ipv6Addr] [Ip6Record] [Ip6Net] [128] [(8..=64)];
 )]
 impl db_type {
 	pub fn new(path: impl AsRef<Path>) -> Result<Self, Error> {
@@ -127,9 +151,9 @@ impl db_type {
 		Ok(Self { map, records })
 	}
 
-	fn ip_address_mask(ip_address: &ip_addr_type) -> [ip_addr_type; cidr_max + 1] {
+	fn ip_address_mask(ip_address: &ip_addr_type) -> [ip_net_type; cidr_max + 1] {
 		let mut octets = ip_address.octets();
-		let mut ip_addresses = ArrayVec::<ip_addr_type, { cidr_max + 1 }>::new();
+		let mut ip_addresses = ArrayVec::<ip_net_type, { cidr_max + 1 }>::new();
 
 		for subnet in (0..=cidr_max).rev() {
 			if subnet < cidr_max {
@@ -140,7 +164,10 @@ impl db_type {
 					.unbounded_shl(shift_bits);
 			}
 
-			ip_addresses.push(ip_addr_type::from_octets(octets));
+			ip_addresses.push(ip_net_type::new(
+				ip_addr_type::from_octets(octets),
+				subnet as u8,
+			));
 		}
 
 		let mut ip_addresses = ip_addresses.into_inner().unwrap();
@@ -156,8 +183,8 @@ impl db_type {
 		let ip_addresses = Self::ip_address_mask(ip_address);
 
 		#[allow(clippy::needless_range_loop)]
-		for subnet in cidr_range {
-			self.for_matches_one_subnet(&ip_addresses[subnet], subnet as u8, f)?;
+		for subnet in cidr_range.rev() {
+			self.for_matches_one_subnet(&ip_addresses[subnet], f)?;
 		}
 
 		Ok(())
@@ -165,21 +192,31 @@ impl db_type {
 
 	fn for_matches_one_subnet(
 		&self,
-		ip_address: &ip_addr_type,
-		subnet: u8,
+		ip_net: &ip_net_type,
 		f: &mut impl FnMut(&record_type),
 	) -> Result<(), Error> {
-		let mut records = Vec::<&record_type>::new();
+		if let Ok(index) = self
+			.records
+			.binary_search_by(|v| v.partial_cmp(ip_net).unwrap())
+		{
+			let before = self
+				.records
+				.iter()
+				.take(index + 1)
+				.rev()
+				.take_while(|record| *record == ip_net);
+			let after = self
+				.records
+				.iter()
+				.skip(index + 1)
+				.take_while(|record| *record == ip_net);
+			let mut records = before.chain(after).collect::<Vec<&record_type>>();
 
-		//self.records.binary_search();
+			records.sort_by_key(|v| (v.flags, Reverse(v.count), v.data));
 
-		//f(&self.record(0)?);
-		//f(&self.record(200)?);
-
-		records.sort_by_key(|v| (v.flags, Reverse(v.count), v.data));
-
-		for record in records {
-			f(record);
+			for record in records {
+				f(record);
+			}
 		}
 
 		Ok(())
