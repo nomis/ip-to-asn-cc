@@ -295,6 +295,7 @@ dependencies = [
  "memmap2",
  "static_assertions",
  "stderrlog",
+ "xdg",
 ]
 
 [[package]]
@@ -693,3 +694,9 @@ checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
 dependencies = [
  "windows-link 0.101.0",
 ]
+
+[[package]]
+name = "xdg"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2fb433233f2df9344722454bc7e96465c9d03bff9d77c248f9e7523fe79585b5"

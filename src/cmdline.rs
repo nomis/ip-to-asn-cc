@@ -15,9 +15,11 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+use clap::builder::OsStr;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::str::FromStr;
+use xdg::BaseDirectories;
 
 #[derive(Debug, clap::Parser)]
 #[command(
@@ -25,17 +27,37 @@ use std::str::FromStr;
 	help_template = "{before-help}{usage-heading} {usage}\n{about-section}\n{all-args}{after-help}"
 )]
 pub struct Args {
-	/// Database directory
-	#[arg(value_names = ["PATH"])]
-	pub database: PathBuf,
+	/// Action to perform
+	#[command(subcommand)]
+	pub action: Action,
 
-	/// Lookup IP address
-	#[arg(short, long, value_names = ["ADDRESS"],
-		value_parser = |s: &str| IpAddr::from_str(s),
-	)]
-	pub lookup: Option<IpAddr>,
+	/// Database directory
+	#[arg(long = "db", value_names = ["PATH"], default_value = &default_database_path())]
+	pub database: PathBuf,
 
 	/// Debug logging
 	#[arg(short, long, action = clap::ArgAction::Count)]
 	pub debug: u8,
+}
+
+#[derive(Debug, clap::Subcommand)]
+pub enum Action {
+	/// Lookup the ASN and country code for an IP address
+	Lookup(LookupArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct LookupArgs {
+	/// IP address
+	#[arg(value_names = ["ADDRESS"], value_parser = |s: &str| IpAddr::from_str(s))]
+	pub address: IpAddr,
+}
+
+fn default_database_path() -> OsStr {
+	BaseDirectories::with_prefix("ip-to-asn-cc")
+		.get_state_home()
+		.unwrap_or(PathBuf::from("."))
+		.as_os_str()
+		.to_owned()
+		.into()
 }

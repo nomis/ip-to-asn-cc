@@ -20,7 +20,7 @@ mod database;
 
 use anyhow::Error;
 use clap::Parser;
-use cmdline::Args;
+use cmdline::{Action, Args};
 use database::{Ip4Database, Ip6Database, IpLookup};
 use std::net::IpAddr;
 use std::path::Path;
@@ -52,8 +52,8 @@ fn main() -> ExitCode {
 		.init()
 		.unwrap();
 
-	if let Some(address) = args.lookup {
-		match lookup(&args.database, &address) {
+	match args.action {
+		Action::Lookup(lookup_args) => match lookup(&args.database, &lookup_args.address) {
 			Ok(lookup) => {
 				let country = match lookup.country {
 					Some(country) => country,
@@ -74,8 +74,6 @@ fn main() -> ExitCode {
 				println!("Error: {:?}", err);
 				ExitCode::FAILURE
 			}
-		}
-	} else {
-		ExitCode::FAILURE
+		},
 	}
 }
