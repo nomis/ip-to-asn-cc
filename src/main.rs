@@ -67,7 +67,7 @@ fn main() -> ExitCode {
 				.collect::<Vec<String>>()
 				.join(" ");
 
-			println!("{} {}", country, asns);
+			println!("{}\t{}", country, asns);
 			ExitCode::SUCCESS
 		}
 

@@ -16,14 +16,16 @@
  */
 
 use anyhow::Error;
+use arrayvec::ArrayVec;
 use duplicate::duplicate_item;
 use memmap2::{Advice, Mmap};
 use more_asserts::assert_lt;
 use static_assertions::const_assert_eq;
-use std::fs::File;
+use std::cmp::Reverse;
 #[allow(unused_imports)]
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::Path;
+use std::{collections::HashSet, fs::File};
 
 #[derive(Debug)]
 enum IpData {
@@ -104,9 +106,9 @@ pub struct IpLookup {
 }
 
 #[duplicate_item(
-	db_type ip_addr_type record_type;
-	[Ip4Database] [Ipv4Addr] [Ip4Record];
-	[Ip6Database] [Ipv6Addr] [Ip6Record];
+	db_type ip_addr_type record_type cidr_max cidr_range;
+	[Ip4Database] [Ipv4Addr] [Ip4Record] [32] [7..=32];
+	[Ip6Database] [Ipv6Addr] [Ip6Record] [128] [8..=64];
 )]
 impl db_type {
 	pub fn new(path: impl AsRef<Path>) -> Result<Self, Error> {
@@ -138,13 +140,58 @@ impl db_type {
 		Ok(unsafe { self.records.wrapping_add(at).read() })
 	}
 
+	fn ip_address_mask(ip_address: &ip_addr_type) -> [ip_addr_type; cidr_max + 1] {
+		let mut octets = ip_address.octets();
+		let mut ip_addresses = ArrayVec::<ip_addr_type, { cidr_max + 1 }>::new();
+
+		for subnet in (0..=cidr_max).rev() {
+			if subnet < cidr_max {
+				let shift_bits = 8 - (subnet as u32 % 8);
+
+				octets[subnet / 8] = octets[subnet / 8]
+					.unbounded_shr(shift_bits)
+					.unbounded_shl(shift_bits);
+			}
+
+			ip_addresses.push(ip_addr_type::from_octets(octets));
+		}
+
+		let mut ip_addresses = ip_addresses.into_inner().unwrap();
+		ip_addresses.reverse();
+		ip_addresses
+	}
+
 	fn for_matches(
 		&self,
 		ip_address: &ip_addr_type,
-		mut f: impl FnMut(&record_type),
+		f: &mut impl FnMut(&record_type),
 	) -> Result<(), Error> {
-		f(&self.record(0)?);
-		f(&self.record(200)?);
+		let ip_addresses = Self::ip_address_mask(ip_address);
+
+		#[allow(clippy::needless_range_loop)]
+		for subnet in cidr_range {
+			self.for_matches_one_subnet(&ip_addresses[subnet], subnet as u8, f)?;
+		}
+
+		Ok(())
+	}
+
+	fn for_matches_one_subnet(
+		&self,
+		ip_address: &ip_addr_type,
+		subnet: u8,
+		f: &mut impl FnMut(&record_type),
+	) -> Result<(), Error> {
+		let mut records = Vec::<&record_type>::new();
+
+		//f(&self.record(0)?);
+		//f(&self.record(200)?);
+
+		records.sort_by_key(|v| (v.flags, Reverse(v.count), v.data));
+
+		for record in records {
+			f(record);
+		}
 
 		Ok(())
 	}
@@ -152,13 +199,20 @@ impl db_type {
 	pub fn lookup(&self, ip_address: &ip_addr_type) -> Result<IpLookup, Error> {
 		let mut asns = Vec::<u32>::new();
 		let mut country: Option<String> = None;
-		self.for_matches(ip_address, |record| match record.data() {
-			Some(IpData::AutonomousSystemNumber(number)) => asns.push(number),
+		let mut unique_asns = HashSet::<u32>::new();
+
+		self.for_matches(ip_address, &mut |record| match record.data() {
+			Some(IpData::AutonomousSystemNumber(number)) => {
+				if !unique_asns.contains(&number) {
+					asns.push(number);
+					unique_asns.insert(number);
+				}
+			}
 
 			#[allow(clippy::collapsible_match)]
 			Some(IpData::CountryCode(code)) => {
 				if country.is_none() {
-					country = Some(code)
+					country = Some(code);
 				}
 			}
 
