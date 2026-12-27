@@ -19,7 +19,6 @@ use clap::builder::OsStr;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::str::FromStr;
-use xdg::BaseDirectories;
 
 #[derive(Debug, clap::Parser)]
 #[command(
@@ -54,7 +53,7 @@ pub struct LookupArgs {
 }
 
 fn default_database_path() -> OsStr {
-	BaseDirectories::with_prefix("ip-to-asn-cc")
+	xdg::BaseDirectories::with_prefix("ip-to-asn-cc")
 		.get_state_home()
 		.unwrap_or(PathBuf::from("."))
 		.as_os_str()
