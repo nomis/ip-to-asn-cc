@@ -17,30 +17,47 @@
 
 mod cmdline;
 mod database;
+mod download;
+mod files;
 
 use anyhow::Error;
 use clap::Parser;
 use cmdline::{Action, Args};
-use database::{Ip4Database, Ip6Database, IpLookup};
+use database::{Ip4Database, Ip6Database};
 use std::net::IpAddr;
 use std::path::Path;
 use std::process::ExitCode;
 
-fn lookup(path: impl AsRef<Path>, ip_address: &IpAddr) -> Result<IpLookup, Error> {
+fn lookup(path: impl AsRef<Path>, ip_address: &IpAddr) -> Result<(), Error> {
 	let ip_address = ip_address.to_canonical();
 	let mut path = path.as_ref().to_owned();
 
 	match ip_address {
 		IpAddr::V4(ipv4_address) => {
-			path.push("riswhoisdump.IPv4.db");
+			path.push(files::IP4_DATABASE);
 			Ip4Database::new(&path)?.lookup(&ipv4_address)
 		}
 
 		IpAddr::V6(ipv6_address) => {
-			path.push("riswhoisdump.IPv6.db");
+			path.push(files::IP6_DATABASE);
 			Ip6Database::new(&path)?.lookup(&ipv6_address)
 		}
 	}
+	.and_then(|lookup| {
+		let country = match lookup.country {
+			Some(country) => country,
+			None => "ZZ".to_owned(),
+		};
+		let asns = lookup
+			.asn
+			.iter()
+			.map(|asn| format!("AS{}", asn))
+			.collect::<Vec<String>>()
+			.join(" ");
+
+		println!("{}\t{}", country, asns);
+		Ok(())
+	})
 }
 
 fn main() -> ExitCode {
@@ -52,28 +69,15 @@ fn main() -> ExitCode {
 		.init()
 		.unwrap();
 
-	match args.action {
-		Action::Lookup(lookup_args) => match lookup(&args.database, &lookup_args.address) {
-			Ok(lookup) => {
-				let country = match lookup.country {
-					Some(country) => country,
-					None => "ZZ".to_owned(),
-				};
-				let asns = lookup
-					.asn
-					.iter()
-					.map(|asn| format!("AS{}", asn))
-					.collect::<Vec<String>>()
-					.join(" ");
+	match match args.action {
+		Action::Download(_) => Ok(()),
+		Action::Lookup(lookup_args) => lookup(&args.database, &lookup_args.address),
+	} {
+		Ok(_) => ExitCode::SUCCESS,
 
-				println!("{}\t{}", country, asns);
-				ExitCode::SUCCESS
-			}
-
-			Err(err) => {
-				println!("Error: {:?}", err);
-				ExitCode::FAILURE
-			}
-		},
+		Err(err) => {
+			log::error!("{}", err);
+			ExitCode::FAILURE
+		}
 	}
 }

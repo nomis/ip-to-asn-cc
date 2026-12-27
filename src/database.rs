@@ -15,11 +15,11 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-use anyhow::Error;
+use anyhow::{Error, anyhow};
 use arrayvec::ArrayVec;
 use core::slice;
 use duplicate::duplicate_item;
-use log::{Level, log_enabled};
+use log::{Level, debug, error, log_enabled, trace};
 use memmap2::{Advice, Mmap};
 use static_assertions::const_assert_eq;
 use std::cmp::{Ordering, Reverse};
@@ -135,7 +135,11 @@ pub struct IpLookup {
 )]
 impl db_type {
 	pub fn new(path: impl AsRef<Path>) -> Result<Self, Error> {
-		let map = unsafe { Mmap::map(&File::open(path)?)? };
+		let file = File::open(&path)
+			.map_err(|err| anyhow!("{}: open: {err}", &path.as_ref().display()))?;
+		let map = unsafe {
+			Mmap::map(&file).map_err(|err| anyhow!("{}: mmap: {err}", &path.as_ref().display()))?
+		};
 
 		map.advise(Advice::DontDump)?;
 		map.advise(Advice::NoHugePage)?;
@@ -168,7 +172,7 @@ impl db_type {
 			if subnet <= cidr_to {
 				let ip_net = ip_net_type::new(ip_addr_type::from_octets(octets), subnet as u8);
 
-				log::trace!("ip_address_mask_nets: [{subnet}]={ip_net:?}");
+				trace!("ip_address_mask_nets: [{subnet}]={ip_net:?}");
 
 				ip_nets.push(ip_net);
 			}
@@ -218,7 +222,7 @@ impl db_type {
 
 			if log_enabled!(Level::Debug) {
 				for record in &records {
-					log::debug!("for_matches_one_subnet: {record:?}");
+					debug!("for_matches_one_subnet: {record:?}");
 				}
 			}
 

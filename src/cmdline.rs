@@ -41,9 +41,15 @@ pub struct Args {
 
 #[derive(Debug, clap::Subcommand)]
 pub enum Action {
+	/// Download network data
+	Download(DownloadArgs),
+
 	/// Lookup the ASN and country code for an IP address
 	Lookup(LookupArgs),
 }
+
+#[derive(Debug, clap::Args)]
+pub struct DownloadArgs;
 
 #[derive(Debug, clap::Args)]
 pub struct LookupArgs {
