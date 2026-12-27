@@ -130,7 +130,7 @@ pub struct IpLookup {
 
 #[duplicate_item(
 	db_type ip_addr_type record_type ip_net_type cidr_max cidr_from cidr_to;
-	[Ip4Database<'_>] [Ipv4Addr] [Ip4Record] [Ip4Net] [32] [7] [32];
+	[Ip4Database<'_>] [Ipv4Addr] [Ip4Record] [Ip4Net] [32] [7] [24];
 	[Ip6Database<'_>] [Ipv6Addr] [Ip6Record] [Ip6Net] [128] [8] [64];
 )]
 impl db_type {
