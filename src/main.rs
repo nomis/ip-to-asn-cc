@@ -43,7 +43,7 @@ fn lookup(path: impl AsRef<Path>, ip_address: &IpAddr) -> Result<(), Error> {
 			Ip6Database::new(&path)?.lookup(&ipv6_address)
 		}
 	}
-	.and_then(|lookup| {
+	.map(|lookup| {
 		let country = match lookup.country {
 			Some(country) => country,
 			None => "ZZ".to_owned(),
@@ -56,7 +56,6 @@ fn lookup(path: impl AsRef<Path>, ip_address: &IpAddr) -> Result<(), Error> {
 			.join(" ");
 
 		println!("{}\t{}", country, asns);
-		Ok(())
 	})
 }
 
@@ -66,11 +65,12 @@ fn main() -> ExitCode {
 	stderrlog::new()
 		.module(module_path!())
 		.verbosity(usize::from(args.debug) + 2)
+		.timestamp(stderrlog::Timestamp::Millisecond)
 		.init()
 		.unwrap();
 
 	match match args.action {
-		Action::Download(_) => Ok(()),
+		Action::Download(_) => download::all_files(&args.database),
 		Action::Lookup(lookup_args) => lookup(&args.database, &lookup_args.address),
 	} {
 		Ok(_) => ExitCode::SUCCESS,

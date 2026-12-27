@@ -19,7 +19,7 @@ use anyhow::{Error, anyhow};
 use arrayvec::ArrayVec;
 use core::slice;
 use duplicate::duplicate_item;
-use log::{Level, debug, error, log_enabled, trace};
+use log::{Level, debug, log_enabled, trace};
 use memmap2::{Advice, Mmap};
 use static_assertions::const_assert_eq;
 use std::cmp::{Ordering, Reverse};
@@ -60,10 +60,14 @@ impl record_type {
 	fn data(&self) -> Option<IpData> {
 		match self.flags {
 			0 => Some(IpData::AutonomousSystemNumber(self.data)),
-			1 => Some(IpData::CountryCode(
-				((self.data >> 8) as u8 as char).to_string()
-					+ &(self.data as u8 as char).to_string(),
-			)),
+			1 => {
+				let mut code = String::with_capacity(2);
+
+				code.push((self.data >> 8) as u8 as char);
+				code.push(self.data as u8 as char);
+
+				Some(IpData::CountryCode(code))
+			}
 			_ => None,
 		}
 	}
@@ -135,10 +139,10 @@ pub struct IpLookup {
 )]
 impl db_type {
 	pub fn new(path: impl AsRef<Path>) -> Result<Self, Error> {
-		let file = File::open(&path)
-			.map_err(|err| anyhow!("{}: open: {err}", &path.as_ref().display()))?;
+		let file =
+			File::open(&path).map_err(|err| anyhow!("{}: open: {err}", path.as_ref().display()))?;
 		let map = unsafe {
-			Mmap::map(&file).map_err(|err| anyhow!("{}: mmap: {err}", &path.as_ref().display()))?
+			Mmap::map(&file).map_err(|err| anyhow!("{}: mmap: {err}", path.as_ref().display()))?
 		};
 
 		map.advise(Advice::DontDump)?;

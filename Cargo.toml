@@ -34,6 +34,7 @@ derive_more = { version = "2.1.1", features = ["constructor", "debug"] }
 duplicate = "2.0.1"
 log = "0.4.35"
 memmap2 = "0.9.12"
+reqwest = { version = "0.13.5", features = ["blocking", "brotli", "deflate", "gzip", "native-tls-no-alpn", "zstd"] }
 static_assertions = "1.1.0"
 stderrlog = "0.6.0"
 xdg = "3.0.0"
