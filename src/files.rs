@@ -65,23 +65,23 @@ const IP6_RISWHOIS_DUMP: DataFile = DataFile::RISwhois {
 
 const DELEGATED_AFRINIC: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-extended-latest",
-	filename: "delegated-afrinic-extended-latest",
+	filename: "delegated-afrinic-extended-latest.gz",
 };
 const DELEGATED_APNIC: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.apnic.net/pub/apnic/stats/apnic/delegated-apnic-extended-latest",
-	filename: "delegated-apnic-extended-latest",
+	filename: "delegated-apnic-extended-latest.gz",
 };
 const DELEGATED_ARIN: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest",
-	filename: "delegated-arin-extended-latest",
+	filename: "delegated-arin-extended-latest.gz",
 };
 const DELEGATED_LACNIC: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-extended-latest",
-	filename: "delegated-lacnic-extended-latest",
+	filename: "delegated-lacnic-extended-latest.gz",
 };
 const DELEGATED_RIPE: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.ripe.net/ripe/stats/delegated-ripencc-extended-latest",
-	filename: "delegated-ripencc-extended-latest",
+	filename: "delegated-ripencc-extended-latest.gz",
 };
 
 pub const ALL_DATA_FILES: [DataFile; 7] = [
