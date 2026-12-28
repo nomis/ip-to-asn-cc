@@ -50,8 +50,8 @@ fn download_one(path: impl AsRef<Path>, client: &Client, download: &Download) ->
 			.copy_to(&mut file)
 			.map_err(|err| anyhow!("{}: write: {err}", temp_filename.display()))?;
 
-		file.flush()
-			.map_err(|err| anyhow!("{}: flush: {err}", temp_filename.display()))?;
+		file.finish()
+			.map_err(|err| anyhow!("{}: finish: {err}", temp_filename.display()))?;
 
 		bytes_written
 	} else {
