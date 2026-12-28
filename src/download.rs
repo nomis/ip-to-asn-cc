@@ -15,9 +15,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-use std::fs::File;
-use std::fs::create_dir_all;
-use std::fs::rename;
+use std::fs::{create_dir_all, remove_file};
+use std::io::{BufWriter, Write};
 use std::path::Path;
 
 use anyhow::{Error, anyhow};
@@ -31,17 +30,29 @@ fn download_one(path: impl AsRef<Path>, client: &Client, download: &Download) ->
 	info!("Downloading {}...", download.url);
 
 	let mut response = client.get(download.url).send()?;
-	let filename = path.as_ref().join(format!("{}.new", download.filename));
-	let mut file =
-		File::create(&filename).map_err(|err| anyhow!("{}: open: {err}", filename.display()))?;
+
+	let filename = path.as_ref().join(download.filename);
+	let temp_filename = path.as_ref().join(format!("{}.new", download.filename));
+	let _ = remove_file(&temp_filename);
+	let temp_file = tempfile::Builder::new()
+		.prefix(&temp_filename)
+		.suffix("")
+		.rand_bytes(0)
+		.tempfile()
+		.map_err(|err| anyhow!("{}: open: {err}", temp_filename.display()))?;
+	let mut file = BufWriter::new(&temp_file);
 	let bytes_written = response
 		.copy_to(&mut file)
-		.map_err(|err| anyhow!("{}: write: {err}", filename.display()))?;
+		.map_err(|err| anyhow!("{}: write: {err}", temp_filename.display()))?;
+
+	file.flush()
+		.map_err(|err| anyhow!("{}: flush: {err}", temp_filename.display()))?;
 
 	drop(file);
-
-	rename(&filename, path.as_ref().join(download.filename))
+	temp_file
+		.persist(&filename)
 		.map_err(|err| anyhow!("{}: rename: {err}", filename.display()))?;
+
 	info!("Saved {} ({bytes_written} bytes)", download.filename);
 
 	Ok(())

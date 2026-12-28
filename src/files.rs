@@ -26,8 +26,6 @@ use std::{
 use anyhow::{Error, anyhow, bail};
 use flate2::bufread::GzDecoder;
 
-//pub struct SafeNewFile;
-
 #[derive(Debug, Clone, Copy)]
 pub enum DataFile {
 	RISwhois {

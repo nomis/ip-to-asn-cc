@@ -866,6 +866,7 @@ dependencies = [
  "reqwest",
  "static_assertions",
  "stderrlog",
+ "tempfile",
  "xdg",
 ]
 

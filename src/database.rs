@@ -23,7 +23,7 @@ use log::{Level, debug, log_enabled, trace};
 use memmap2::{Advice, Mmap};
 use static_assertions::const_assert_eq;
 use std::cmp::{Ordering, Reverse};
-use std::fs::rename;
+use std::fs::remove_file;
 use std::io::{BufWriter, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::Path;
@@ -42,7 +42,7 @@ enum IpData {
 	[Ip4Record] [Ipv4Addr] [4];
 	[Ip6Record] [Ipv6Addr] [16];
 )]
-#[derive(derive_more::Debug, PartialEq)]
+#[derive(derive_more::Debug, PartialEq, Eq)]
 #[repr(C, align(4))]
 struct record_type {
 	#[debug("{:?}/{}", ip_addr_type::from_octets(*address), subnet)]
@@ -62,10 +62,17 @@ const_assert_eq!(size_of::<Ip6Record>(), 24);
 #[duplicate_item(record_type; [Ip4Record]; [Ip6Record])]
 impl PartialOrd for record_type {
 	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-		Some(match self.address.cmp(&other.address) {
+		Some(self.cmp(other))
+	}
+}
+
+#[duplicate_item(record_type; [Ip4Record]; [Ip6Record])]
+impl Ord for record_type {
+	fn cmp(&self, other: &Self) -> Ordering {
+		match self.address.cmp(&other.address) {
 			Ordering::Equal => self.subnet.cmp(&other.subnet),
 			ord => ord,
-		})
+		}
 	}
 }
 
@@ -285,16 +292,17 @@ impl db_type {
 		})
 	}
 
-	fn sort(records: &mut [record_type]) {
-		()
-	}
-
 	fn write(path: impl AsRef<Path>, records: &Vec<record_type>) -> Result<(), Error> {
-		let filename = path.as_ref().join(format!("{}.new", db_file));
-		let mut file = BufWriter::new(
-			File::create(&filename)
-				.map_err(|err| anyhow!("{}: open: {err}", filename.display()))?,
-		);
+		let filename = path.as_ref().join(db_file);
+		let temp_filename = path.as_ref().join(format!("{}.new", db_file));
+		let _ = remove_file(&temp_filename);
+		let temp_file = tempfile::Builder::new()
+			.prefix(&temp_filename)
+			.suffix("")
+			.rand_bytes(0)
+			.tempfile()
+			.map_err(|err| anyhow!("{}: open: {err}", temp_filename.display()))?;
+		let mut file = BufWriter::new(&temp_file);
 
 		for record in records {
 			let data = unsafe {
@@ -305,16 +313,16 @@ impl db_type {
 			};
 
 			file.write_all(data)
-				.map_err(|err| anyhow!("{}: write: {err}", filename.display()))?;
+				.map_err(|err| anyhow!("{}: write: {err}", temp_filename.display()))?;
 		}
 
 		file.flush()
-			.map_err(|err| anyhow!("{}: flush: {err}", filename.display()))?;
+			.map_err(|err| anyhow!("{}: flush: {err}", temp_filename.display()))?;
 
 		drop(file);
-
-		rename(&filename, path.as_ref().join(db_file))
-			.map_err(|err| anyhow!("{}: rename: {err}", filename.display()))?;
+		temp_file
+			.persist(&filename)
+			.map_err(|err| anyhow!("{}: rename: {err}", temp_filename.display()))?;
 
 		Ok(())
 	}
@@ -379,8 +387,8 @@ pub fn build(path: impl AsRef<Path>) -> Result<(), Error> {
 		Ok(())
 	})?;
 
-	Ip4Database::sort(&mut ip4_records);
-	Ip6Database::sort(&mut ip6_records);
+	ip4_records.sort();
+	ip6_records.sort();
 
 	Ip4Database::write(&path, &ip4_records)?;
 	Ip6Database::write(&path, &ip6_records)?;

@@ -38,4 +38,5 @@ memmap2 = "0.9.12"
 reqwest = { version = "0.13.5", features = ["blocking", "brotli", "deflate", "gzip", "native-tls-no-alpn", "zstd"] }
 static_assertions = "1.1.0"
 stderrlog = "0.6.0"
+tempfile = { version = "3.27.0", default-features = false }
 xdg = "3.0.0"
