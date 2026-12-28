@@ -15,7 +15,20 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#[derive(Debug)]
+use std::{
+	fs::File,
+	io::{BufRead, BufReader},
+	net::IpAddr,
+	path::Path,
+	str::FromStr,
+};
+
+use anyhow::{Error, anyhow, bail};
+use flate2::bufread::GzDecoder;
+
+//pub struct SafeNewFile;
+
+#[derive(Debug, Clone, Copy)]
 pub enum DataFile {
 	RISwhois {
 		url: &'static str,
@@ -83,5 +96,127 @@ pub const ALL_DATA_FILES: [DataFile; 7] = [
 	DELEGATED_RIPE,
 ];
 
-pub const IP4_DATABASE: &str = "riswhoisdump.IPv4.db";
-pub const IP6_DATABASE: &str = "riswhoisdump.IPv6.db";
+pub const IP4_DATABASE: &str = "ip-to-asn-cc.IPv4.db";
+pub const IP6_DATABASE: &str = "ip-to-asn-cc.IPv6.db";
+
+#[derive(Debug)]
+pub struct DataRecord {
+	pub ip_address: IpAddr,
+	pub subnet: u8,
+	pub count: Option<u16>,
+	pub asn: Option<u32>,
+	pub country_code: Option<[u8; 2]>,
+}
+
+fn read_ris_whois_dump(
+	path: impl AsRef<Path>,
+	filename: &'static str,
+	f: &mut impl FnMut(&DataRecord) -> Result<(), Error>,
+) -> Result<(), Error> {
+	let filename = path.as_ref().join(filename);
+	let file = BufReader::new(
+		File::open(&filename).map_err(|err| anyhow!("{}: open: {err}", filename.display()))?,
+	);
+	let file = GzDecoder::new(file);
+	let mut file = BufReader::new(file);
+	let mut line = String::new();
+	let mut line_number: usize = 0;
+
+	while file.read_line(&mut line)? > 0 {
+		line_number += 1;
+		if line.len() > 1 && !line.starts_with("%") {
+			line.pop();
+
+			let parts = line.split("\t").collect::<Vec<_>>();
+
+			if parts.len() != 3 {
+				bail!("{}:{line_number}: invalid: {line:?}", filename.display());
+			}
+
+			let prefix = parts[1].split("/").collect::<Vec<_>>();
+
+			if prefix.len() != 2 {
+				bail!(
+					"{}:{line_number}: invalid IP network: {line:?}",
+					filename.display()
+				)
+			}
+
+			if parts[0].starts_with("{") && parts[0].ends_with("}") {
+				// Previously advertised through these origins?
+			} else {
+				let origin = parts[0].parse::<u32>().map_err(|err| {
+					anyhow!(
+						"{}:{line_number}: invalid ASN: {line:?} ({err})",
+						filename.display()
+					)
+				})?;
+				let ip_address = IpAddr::from_str(prefix[0]).map_err(|err| {
+					anyhow!(
+						"{}:{line_number}: invalid IP address: {line:?} ({err})",
+						filename.display()
+					)
+				})?;
+				let subnet = prefix[1].parse::<u8>().map_err(|err| {
+					anyhow!(
+						"{}:{line_number}: invalid subnet: {line:?} ({err})",
+						filename.display()
+					)
+				})?;
+				let count = parts[2].parse::<u32>().map_err(|err| {
+					anyhow!(
+						"{}:{line_number}: invalid peer count: {line:?} ({err})",
+						filename.display()
+					)
+				})?;
+
+				f(&DataRecord {
+					ip_address,
+					subnet,
+					count: Some(std::cmp::max(count, u16::MAX as u32) as u16),
+					asn: Some(origin),
+					country_code: None,
+				})?;
+			}
+		}
+		line.clear();
+	}
+
+	Ok(())
+}
+
+fn read_rir_delegated_extended(
+	path: impl AsRef<Path>,
+	filename: &'static str,
+	f: &mut impl FnMut(&DataRecord) -> Result<(), Error>,
+) -> Result<(), Error> {
+	let filename = path.as_ref().join(filename);
+	let mut file = BufReader::new(
+		File::open(&filename).map_err(|err| anyhow!("{}: open: {err}", filename.display()))?,
+	);
+	let mut line = String::new();
+
+	while file.read_line(&mut line)? > 0 {
+		//println!("{}: {}", filename.display(), line.trim_suffix('\n'));
+		line.clear();
+	}
+
+	Ok(())
+}
+
+pub fn read(
+	path: impl AsRef<Path>,
+	f: &mut impl FnMut(&DataRecord) -> Result<(), Error>,
+) -> Result<(), Error> {
+	for data_file in ALL_DATA_FILES {
+		match data_file {
+			DataFile::RISwhois { url: _, filename } => read_ris_whois_dump(&path, filename, f)?,
+
+			DataFile::RIRdelegatedExtended { url: _, filename } => {
+				read_rir_delegated_extended(&path, filename, f)?
+			}
+		}
+	}
+
+	Ok(())
+}

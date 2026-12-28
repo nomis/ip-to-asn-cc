@@ -23,27 +23,12 @@ mod files;
 use anyhow::Error;
 use clap::Parser;
 use cmdline::{Action, Args};
-use database::{Ip4Database, Ip6Database};
 use std::net::IpAddr;
 use std::path::Path;
 use std::process::ExitCode;
 
 fn lookup(path: impl AsRef<Path>, ip_address: &IpAddr) -> Result<(), Error> {
-	let ip_address = ip_address.to_canonical();
-	let mut path = path.as_ref().to_owned();
-
-	match ip_address {
-		IpAddr::V4(ipv4_address) => {
-			path.push(files::IP4_DATABASE);
-			Ip4Database::new(&path)?.lookup(&ipv4_address)
-		}
-
-		IpAddr::V6(ipv6_address) => {
-			path.push(files::IP6_DATABASE);
-			Ip6Database::new(&path)?.lookup(&ipv6_address)
-		}
-	}
-	.map(|lookup| {
+	database::lookup(path, ip_address).map(|lookup| {
 		let country = match lookup.country {
 			Some(country) => country,
 			None => "ZZ".to_owned(),
@@ -71,6 +56,7 @@ fn main() -> ExitCode {
 
 	match match args.action {
 		Action::Download(_) => download::all_files(&args.database),
+		Action::Build(_) => database::build(&args.database),
 		Action::Lookup(lookup_args) => lookup(&args.database, &lookup_args.address),
 	} {
 		Ok(_) => ExitCode::SUCCESS,

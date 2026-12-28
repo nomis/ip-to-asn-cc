@@ -44,12 +44,18 @@ pub enum Action {
 	/// Download network data
 	Download(DownloadArgs),
 
+	/// Build database
+	Build(BuildArgs),
+
 	/// Lookup the ASN and country code for an IP address
 	Lookup(LookupArgs),
 }
 
 #[derive(Debug, clap::Args)]
 pub struct DownloadArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct BuildArgs;
 
 #[derive(Debug, clap::Args)]
 pub struct LookupArgs {

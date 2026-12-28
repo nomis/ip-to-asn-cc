@@ -860,6 +860,7 @@ dependencies = [
  "clap",
  "derive_more",
  "duplicate",
+ "flate2",
  "log",
  "memmap2",
  "reqwest",

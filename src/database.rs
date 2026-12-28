@@ -23,9 +23,13 @@ use log::{Level, debug, log_enabled, trace};
 use memmap2::{Advice, Mmap};
 use static_assertions::const_assert_eq;
 use std::cmp::{Ordering, Reverse};
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::fs::rename;
+use std::io::{BufWriter, Write};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::Path;
 use std::{collections::HashSet, fs::File};
+
+use crate::files::{IP4_DATABASE, IP6_DATABASE};
 
 #[derive(Debug)]
 enum IpData {
@@ -38,7 +42,7 @@ enum IpData {
 	[Ip4Record] [Ipv4Addr] [4];
 	[Ip6Record] [Ipv6Addr] [16];
 )]
-#[derive(derive_more::Debug)]
+#[derive(derive_more::Debug, PartialEq)]
 #[repr(C, align(4))]
 struct record_type {
 	#[debug("{:?}/{}", ip_addr_type::from_octets(*address), subnet)]
@@ -54,6 +58,16 @@ struct record_type {
 
 const_assert_eq!(size_of::<Ip4Record>(), 12);
 const_assert_eq!(size_of::<Ip6Record>(), 24);
+
+#[duplicate_item(record_type; [Ip4Record]; [Ip6Record])]
+impl PartialOrd for record_type {
+	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+		Some(match self.address.cmp(&other.address) {
+			Ordering::Equal => self.subnet.cmp(&other.subnet),
+			ord => ord,
+		})
+	}
+}
 
 #[duplicate_item(record_type; [Ip4Record]; [Ip6Record])]
 impl record_type {
@@ -88,7 +102,7 @@ struct ip_net_type {
 
 #[duplicate_item(ip_addr_type ip_net_type; [Ipv4Addr] [Ip4Net]; [Ipv6Addr] [Ip6Net])]
 impl ip_net_type {
-	pub fn new(address: ip_addr_type, subnet: u8) -> Self {
+	fn new(address: ip_addr_type, subnet: u8) -> Self {
 		Self {
 			address: address.octets(),
 			subnet,
@@ -114,13 +128,15 @@ impl PartialOrd<ip_net_type> for record_type {
 	}
 }
 
-pub struct Ip4Database<'a> {
+#[derive(Debug)]
+struct Ip4Database<'a> {
 	#[allow(unused)]
 	map: Mmap,
 	records: &'a [Ip4Record],
 }
 
-pub struct Ip6Database<'a> {
+#[derive(Debug)]
+struct Ip6Database<'a> {
 	#[allow(unused)]
 	map: Mmap,
 	records: &'a [Ip6Record],
@@ -133,12 +149,12 @@ pub struct IpLookup {
 }
 
 #[duplicate_item(
-	db_type ip_addr_type record_type ip_net_type cidr_max cidr_from cidr_to;
-	[Ip4Database<'_>] [Ipv4Addr] [Ip4Record] [Ip4Net] [32] [7] [24];
-	[Ip6Database<'_>] [Ipv6Addr] [Ip6Record] [Ip6Net] [128] [8] [64];
+	db_type db_file ip_addr_type record_type ip_net_type cidr_max cidr_from cidr_to;
+	[Ip4Database<'_>] [IP4_DATABASE] [Ipv4Addr] [Ip4Record] [Ip4Net] [32] [7] [24];
+	[Ip6Database<'_>] [IP6_DATABASE] [Ipv6Addr] [Ip6Record] [Ip6Net] [128] [8] [64];
 )]
 impl db_type {
-	pub fn new(path: impl AsRef<Path>) -> Result<Self, Error> {
+	fn new(path: impl AsRef<Path>) -> Result<Self, Error> {
 		let file =
 			File::open(&path).map_err(|err| anyhow!("{}: open: {err}", path.as_ref().display()))?;
 		let map = unsafe {
@@ -240,7 +256,7 @@ impl db_type {
 		Ok(())
 	}
 
-	pub fn lookup(&self, ip_address: &ip_addr_type) -> Result<IpLookup, Error> {
+	fn lookup(&self, ip_address: &ip_addr_type) -> Result<IpLookup, Error> {
 		let mut asns = Vec::<u32>::new();
 		let mut country: Option<String> = None;
 		let mut unique_asns = HashSet::<u32>::new();
@@ -268,4 +284,106 @@ impl db_type {
 			country: None,
 		})
 	}
+
+	fn sort(records: &mut [record_type]) {
+		()
+	}
+
+	fn write(path: impl AsRef<Path>, records: &Vec<record_type>) -> Result<(), Error> {
+		let filename = path.as_ref().join(format!("{}.new", db_file));
+		let mut file = BufWriter::new(
+			File::create(&filename)
+				.map_err(|err| anyhow!("{}: open: {err}", filename.display()))?,
+		);
+
+		for record in records {
+			let data = unsafe {
+				slice::from_raw_parts(
+					(record as *const record_type) as *const u8,
+					size_of::<record_type>(),
+				)
+			};
+
+			file.write_all(data)
+				.map_err(|err| anyhow!("{}: write: {err}", filename.display()))?;
+		}
+
+		file.flush()
+			.map_err(|err| anyhow!("{}: flush: {err}", filename.display()))?;
+
+		drop(file);
+
+		rename(&filename, path.as_ref().join(db_file))
+			.map_err(|err| anyhow!("{}: rename: {err}", filename.display()))?;
+
+		Ok(())
+	}
+}
+
+pub fn lookup(path: impl AsRef<Path>, ip_address: &IpAddr) -> Result<IpLookup, Error> {
+	let ip_address = ip_address.to_canonical();
+	let mut path = path.as_ref().to_owned();
+
+	match ip_address {
+		IpAddr::V4(ipv4_address) => {
+			path.push(IP4_DATABASE);
+			Ip4Database::new(&path)?.lookup(&ipv4_address)
+		}
+
+		IpAddr::V6(ipv6_address) => {
+			path.push(IP6_DATABASE);
+			Ip6Database::new(&path)?.lookup(&ipv6_address)
+		}
+	}
+}
+
+pub fn build(path: impl AsRef<Path>) -> Result<(), Error> {
+	let mut ip4_records = Vec::<Ip4Record>::new();
+	let mut ip6_records = Vec::<Ip6Record>::new();
+
+	crate::files::read(&path, &mut |record| -> Result<(), Error> {
+		let (flags, data) = if let Some(asn) = record.asn {
+			(0, asn)
+		} else if let Some(code) = record.country_code {
+			(1, (code[0] as u32).unbounded_shl(8) | code[1] as u32)
+		} else {
+			return Ok(());
+		};
+
+		match record.ip_address {
+			IpAddr::V4(ipv4_address) => {
+				let record = Ip4Record {
+					address: ipv4_address.octets(),
+					subnet: record.subnet,
+					flags,
+					count: record.count.unwrap_or_default(),
+					data,
+				};
+
+				ip4_records.push(record);
+			}
+
+			IpAddr::V6(ipv6_address) => {
+				let record = Ip6Record {
+					address: ipv6_address.octets(),
+					subnet: record.subnet,
+					flags,
+					count: record.count.unwrap_or_default(),
+					data,
+				};
+
+				ip6_records.push(record);
+			}
+		}
+
+		Ok(())
+	})?;
+
+	Ip4Database::sort(&mut ip4_records);
+	Ip6Database::sort(&mut ip6_records);
+
+	Ip4Database::write(&path, &ip4_records)?;
+	Ip6Database::write(&path, &ip6_records)?;
+
+	Ok(())
 }
