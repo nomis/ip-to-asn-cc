@@ -15,16 +15,17 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+use anyhow::{Error, anyhow, bail};
+use flate2::bufread::GzDecoder;
+use log::trace;
 use std::{
+	cmp::{max, min},
 	fs::File,
 	io::{BufRead, BufReader},
-	net::IpAddr,
+	net::{IpAddr, Ipv4Addr},
 	path::Path,
 	str::FromStr,
 };
-
-use anyhow::{Error, anyhow, bail};
-use flate2::bufread::GzDecoder;
 
 #[derive(Debug, Clone, Copy)]
 pub enum DataFile {
@@ -171,9 +172,15 @@ fn read_ris_whois_dump(
 				f(&DataRecord {
 					ip_address,
 					subnet,
-					count: Some(std::cmp::max(count, u16::MAX as u32) as u16),
+					count: Some(max(count, u16::MAX as u32) as u16),
 					asn: Some(origin),
 					country_code: None,
+				})
+				.map_err(|err| {
+					anyhow!(
+						"{}:{line_number}: error: {line:?} ({err})",
+						filename.display()
+					)
 				})?;
 			}
 		}
@@ -183,20 +190,272 @@ fn read_ris_whois_dump(
 	Ok(())
 }
 
+#[derive(Debug)]
+struct Ipv4Range {
+	start: u32,
+	count: u32,
+}
+
+impl Ipv4Range {
+	fn new(start_address: &Ipv4Addr, count: u32) -> Result<Self, Error> {
+		let start = start_address.to_bits();
+
+		if count > 0 {
+			start
+				.checked_add(count - 1)
+				.ok_or_else(|| anyhow!("Too many addresses"))?;
+		}
+
+		trace!("Ipv4Range: {start_address:?}+{count}");
+
+		Ok(Self { start, count })
+	}
+}
+
+impl Iterator for Ipv4Range {
+	type Item = (Ipv4Addr, u8);
+
+	fn next(&mut self) -> Option<(Ipv4Addr, u8)> {
+		match self.count.highest_one() {
+			// 31..=0
+			Some(largest_bit) => {
+				// 32..=0
+				let available_bits = self.start.trailing_zeros();
+				let next_bit = min(largest_bit, available_bits);
+				let next_count = 1 << next_bit;
+				let start_address = Ipv4Addr::from_bits(self.start);
+				let subnet = (32 - next_bit) as u8;
+
+				self.start += next_count;
+				self.count -= next_count;
+
+				trace!("Ipv4Range: {start_address:?}/{subnet}");
+				Some((start_address, subnet))
+			}
+
+			None => None,
+		}
+	}
+
+	fn size_hint(&self) -> (usize, Option<usize>) {
+		(min(1, self.count as usize), Some(self.count as usize))
+	}
+}
+
 fn read_rir_delegated_extended(
 	path: impl AsRef<Path>,
 	filename: &'static str,
 	f: &mut impl FnMut(&DataRecord) -> Result<(), Error>,
 ) -> Result<(), Error> {
 	let filename = path.as_ref().join(filename);
-	let mut file = BufReader::new(
+	let file = BufReader::new(
 		File::open(&filename).map_err(|err| anyhow!("{}: open: {err}", filename.display()))?,
 	);
-	let mut line = String::new();
+	let file = GzDecoder::new(file);
+	let mut file = csv::ReaderBuilder::new()
+		.has_headers(false)
+		.delimiter(b'|')
+		.quoting(false)
+		.comment(Some(b'#'))
+		.flexible(true)
+		.from_reader(file);
+	let mut header = csv::StringRecord::new();
 
-	while file.read_line(&mut line)? > 0 {
-		//println!("{}: {}", filename.display(), line.trim_suffix('\n'));
-		line.clear();
+	if !file
+		.read_record(&mut header)
+		.map_err(|err| anyhow!("{}: read: {err}", filename.display()))?
+	{
+		bail!(
+			"{}:{}: missing header",
+			filename.display(),
+			header.position().unwrap().line()
+		);
+	}
+
+	if let Some(version) = header.get(0) {
+		if version != "2" && !version.starts_with("2.") {
+			bail!(
+				"{}:{}: unsupported version",
+				filename.display(),
+				header.position().unwrap().line()
+			);
+		}
+	} else {
+		bail!(
+			"{}:{}: missing version",
+			filename.display(),
+			header.position().unwrap().line()
+		);
+	}
+
+	let registry = header.get(1);
+
+	if registry.is_none() {
+		bail!(
+			"{}:{}: missing registry",
+			filename.display(),
+			header.position().unwrap().line()
+		);
+	}
+
+	for row in file.records() {
+		let row = row.map_err(|err| anyhow!("{}: read: {err}", filename.display()))?;
+
+		if row.get(0) != registry {
+			bail!(
+				"{}:{}: registry mismatch",
+				filename.display(),
+				row.position().unwrap().line()
+			);
+		}
+
+		if let Some(record_type) = row.get(2) {
+			match record_type {
+				"ipv4" | "ipv6" => {
+					let country = row.get(1).ok_or_else(|| {
+						anyhow!(
+							"{}:{}: missing country",
+							filename.display(),
+							row.position().unwrap().line()
+						)
+					})?;
+
+					if country == "*" {
+						continue;
+					}
+
+					let country = country.as_bytes();
+					let start_address = IpAddr::from_str(row.get(3).ok_or_else(|| {
+						anyhow!(
+							"{}:{}: missing start address",
+							filename.display(),
+							row.position().unwrap().line()
+						)
+					})?)
+					.map_err(|err| {
+						anyhow!(
+							"{}:{}: invalid IP address: {err}",
+							filename.display(),
+							row.position().unwrap().line()
+						)
+					})?;
+					let address_range = row
+						.get(4)
+						.ok_or_else(|| {
+							anyhow!(
+								"{}:{}: missing address range",
+								filename.display(),
+								row.position().unwrap().line()
+							)
+						})?
+						.parse::<u32>()
+						.map_err(|err| {
+							anyhow!(
+								"{}:{}: invalid address range: {err}",
+								filename.display(),
+								row.position().unwrap().line()
+							)
+						})?;
+					let status = row.get(6).ok_or_else(|| {
+						anyhow!(
+							"{}:{}: missing status",
+							filename.display(),
+							row.position().unwrap().line()
+						)
+					})?;
+
+					if country.is_empty() || status == "reserved" {
+						continue;
+					}
+
+					if country.len() != 2
+						|| country[0] < b'A'
+						|| country[0] > b'Z'
+						|| country[1] < b'A'
+						|| country[1] > b'Z'
+					{
+						bail!(
+							"{}:{}: invalid country",
+							filename.display(),
+							row.position().unwrap().line()
+						);
+					}
+
+					let country: [u8; 2] = country.try_into()?;
+
+					match start_address {
+						IpAddr::V4(ipv4_start_address) if record_type == "ipv4" => {
+							for (ip_address, subnet) in
+								Ipv4Range::new(&ipv4_start_address, address_range).map_err(
+									|err| {
+										anyhow!(
+											"{}:{}: invalid IP address range: {err}",
+											filename.display(),
+											row.position().unwrap().line()
+										)
+									},
+								)? {
+								f(&DataRecord {
+									ip_address: ip_address.into(),
+									subnet,
+									count: None,
+									asn: None,
+									country_code: Some(country),
+								})
+								.map_err(|err: Error| {
+									anyhow!(
+										"{}:{}: error: {row:?} ({err})",
+										filename.display(),
+										row.position().unwrap().line()
+									)
+								})?;
+							}
+						}
+
+						IpAddr::V6(_) if record_type == "ipv6" => {
+							let subnet = u8::try_from(address_range).map_err(|err| {
+								anyhow!(
+									"{}:{}: invalid IP subnet: {err}",
+									filename.display(),
+									row.position().unwrap().line()
+								)
+							})?;
+
+							f(&DataRecord {
+								ip_address: start_address,
+								subnet,
+								count: None,
+								asn: None,
+								country_code: Some(country),
+							})
+							.map_err(|err: Error| {
+								anyhow!(
+									"{}:{}: error: {row:?} ({err})",
+									filename.display(),
+									row.position().unwrap().line()
+								)
+							})?;
+						}
+
+						_ => {
+							bail!(
+								"{}:{}: invalid IP address",
+								filename.display(),
+								row.position().unwrap().line()
+							);
+						}
+					}
+				}
+
+				_ => {}
+			};
+		} else {
+			bail!(
+				"{}:{}: missing type",
+				filename.display(),
+				row.position().unwrap().line()
+			);
+		}
 	}
 
 	Ok(())
