@@ -185,9 +185,8 @@ impl db_type {
 		map.advise(Advice::DontDump)?;
 		map.advise(Advice::NoHugePage)?;
 		map.advise(Advice::Random)?;
-		map.advise(Advice::WillNeed)?;
 
-		let index_size = size_of::<u32>() * cidr_max + 1;
+		let index_size = size_of::<u32>() * (cidr_max + 1);
 		let records_len = map
 			.len()
 			.checked_sub(index_size)
@@ -218,6 +217,11 @@ impl db_type {
 				}
 
 				let subnet_records = &all_records[subnet_before..subnet_after];
+
+				trace!(
+					"database: /{subnet}: {} [{subnet_before}..{subnet_after}]",
+					subnet_records.len()
+				);
 
 				subnet_before += subnet_indexes[subnet] as usize;
 				Ok(subnet_records)

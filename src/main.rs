@@ -23,59 +23,61 @@ mod files;
 use anyhow::Error;
 use clap::Parser;
 use cmdline::{Action, Args};
-use std::net::IpAddr;
+use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
+use std::{io::stdout, net::IpAddr};
 use tabular::{Row, Table};
 
 fn lookup(path: impl AsRef<Path>, ip_address: &IpAddr) -> Result<(), Error> {
-	database::lookup(path, ip_address).map(|lookup| {
-		let mut table = Table::new("{:<} {:<}");
-		let mut first = true;
+	let lookup = database::lookup(path, ip_address)?;
+	let mut table = Table::new("{:<} {:<}");
+	let mut first = true;
 
-		for country in lookup.country {
-			if !first {
-				table.add_heading("");
-			}
-			first = false;
-
-			table.add_row(
-				Row::new()
-					.with_cell(if country.address.is_ipv6() {
-						"inet6num:"
-					} else {
-						"inetnum:"
-					})
-					.with_cell(format!("{}/{}", country.address, country.subnet)),
-			);
-			table.add_row(Row::new().with_cell("country:").with_cell(country.code));
+	for country in lookup.country {
+		if !first {
+			table.add_heading("");
 		}
+		first = false;
 
-		for asn in lookup.asn {
-			if !first {
-				table.add_heading("");
-			}
-			first = false;
+		table.add_row(
+			Row::new()
+				.with_cell(if country.address.is_ipv6() {
+					"inet6num:"
+				} else {
+					"inetnum:"
+				})
+				.with_cell(format!("{}/{}", country.address, country.subnet)),
+		);
+		table.add_row(Row::new().with_cell("country:").with_cell(country.code));
+	}
 
-			table.add_row(
-				Row::new()
-					.with_cell(if asn.address.is_ipv6() {
-						"route6:"
-					} else {
-						"route:"
-					})
-					.with_cell(format!("{}/{}", asn.address, asn.subnet)),
-			);
-			table.add_row(
-				Row::new()
-					.with_cell("origin:")
-					.with_cell(format!("AS{}", asn.origin)),
-			);
-			table.add_row(Row::new().with_cell("peers:").with_cell(asn.peer_count));
+	for asn in lookup.asn {
+		if !first {
+			table.add_heading("");
 		}
+		first = false;
 
-		print!("{}", table);
-	})
+		table.add_row(
+			Row::new()
+				.with_cell(if asn.address.is_ipv6() {
+					"route6:"
+				} else {
+					"route:"
+				})
+				.with_cell(format!("{}/{}", asn.address, asn.subnet)),
+		);
+		table.add_row(
+			Row::new()
+				.with_cell("origin:")
+				.with_cell(format!("AS{}", asn.origin)),
+		);
+		table.add_row(Row::new().with_cell("peers:").with_cell(asn.peer_count));
+	}
+
+	stdout().write_all(table.to_string().as_bytes())?;
+
+	Ok(())
 }
 
 fn main() -> ExitCode {
