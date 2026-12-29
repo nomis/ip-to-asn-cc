@@ -287,18 +287,16 @@ impl db_type {
 
 		self.for_matches(ip_address, &mut |record| match record.data() {
 			Some(IpData::AutonomousSystemNumber(number)) => {
-				if record.subnet <= cidr_to_asn {
-					if !unique_asns.contains(&number) {
-						let asn = IpLookupAsn {
-							address: ip_addr_type::from_octets(record.address).into(),
-							subnet: record.subnet,
-							origin: number,
-							peer_count: record.count,
-						};
+				if record.subnet <= cidr_to_asn && !unique_asns.contains(&number) {
+					let asn = IpLookupAsn {
+						address: ip_addr_type::from_octets(record.address).into(),
+						subnet: record.subnet,
+						origin: number,
+						peer_count: record.count,
+					};
 
-						asns.push(asn);
-						unique_asns.insert(number);
-					}
+					asns.push(asn);
+					unique_asns.insert(number);
 				}
 			}
 
@@ -325,7 +323,7 @@ impl db_type {
 		})
 	}
 
-	fn write(path: impl AsRef<Path>, records: &Vec<record_type>) -> Result<(), Error> {
+	fn write(path: impl AsRef<Path>, mut records: Vec<record_type>) -> Result<(), Error> {
 		let filename = path.as_ref().join(db_file);
 		let temp_filename = path.as_ref().join(format!("{}.new", db_file));
 		let _ = remove_file(&temp_filename);
@@ -337,10 +335,12 @@ impl db_type {
 			.map_err(|err| anyhow!("{}: open: {err}", temp_filename.display()))?;
 		let mut file = BufWriter::new(&temp_file);
 
+		records.sort();
+
 		for record in records {
 			let data = unsafe {
 				slice::from_raw_parts(
-					(record as *const record_type) as *const u8,
+					(&record as *const record_type) as *const u8,
 					size_of::<record_type>(),
 				)
 			};
@@ -420,11 +420,8 @@ pub fn build(path: impl AsRef<Path>) -> Result<(), Error> {
 		Ok(())
 	})?;
 
-	ip4_records.sort();
-	ip6_records.sort();
-
-	Ip4Database::write(&path, &ip4_records)?;
-	Ip6Database::write(&path, &ip6_records)?;
+	Ip4Database::write(&path, ip4_records)?;
+	Ip6Database::write(&path, ip6_records)?;
 
 	Ok(())
 }
