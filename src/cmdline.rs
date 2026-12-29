@@ -1,4 +1,5 @@
 /*
+ * ip-to-asn-cc - IP to ASN/country lookups using RIR databases
  * Copyright 2026  Simon Arlott
  *
  * This program is free software: you can redistribute it and/or modify
@@ -22,8 +23,17 @@ use std::str::FromStr;
 
 #[derive(Debug, clap::Parser)]
 #[command(
-	about = "IP to ASN/country lookups using RIR databases",
-	help_template = "{before-help}{usage-heading} {usage}\n{about-section}\n{all-args}{after-help}"
+	about = clap::crate_description!(),
+	author = clap::crate_authors!(", "),
+	help_template = "{before-help}{usage-heading} {usage}\n{about-section}\n{all-args}{after-help}",
+		version = match env!("VERGEN_GIT_DESCRIBE") {
+		"" | "VERGEN_IDEMPOTENT_OUTPUT" => clap::crate_version!(),
+		value => env!("VERGEN_GIT_DESCRIBE"),
+	}.to_owned() + "\n"
+	+ "Copyright " + env!("COPYRIGHT_YEARS") + "  " + clap::crate_authors!(", ") + "\n"
+	+ "Licence GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.\n"
+	+ "This program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by law.\n"
+	+ "This is free software: you are free to change and redistribute it.",
 )]
 pub struct Args {
 	/// Action to perform
@@ -47,6 +57,9 @@ pub enum Action {
 	/// Build database
 	Build(BuildArgs),
 
+	/// Download network data and build database
+	Update(UpdateArgs),
+
 	/// Lookup the ASN and country code for an IP address
 	Lookup(LookupArgs),
 }
@@ -58,6 +71,9 @@ pub struct DownloadArgs;
 pub struct BuildArgs;
 
 #[derive(Debug, clap::Args)]
+pub struct UpdateArgs;
+
+#[derive(Debug, clap::Args)]
 pub struct LookupArgs {
 	/// IP address
 	#[arg(value_names = ["ADDRESS"], value_parser = |s: &str| IpAddr::from_str(s))]
@@ -65,7 +81,7 @@ pub struct LookupArgs {
 }
 
 fn default_database_path() -> OsStr {
-	xdg::BaseDirectories::with_prefix("ip-to-asn-cc")
+	xdg::BaseDirectories::with_prefix(env!("CARGO_CRATE_NAME"))
 		.get_state_home()
 		.unwrap_or(PathBuf::from("."))
 		.as_os_str()

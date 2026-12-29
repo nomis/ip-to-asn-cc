@@ -1,4 +1,5 @@
 /*
+ * ip-to-asn-cc - IP to ASN/country lookups using RIR databases
  * Copyright 2026  Simon Arlott
  *
  * This program is free software: you can redistribute it and/or modify

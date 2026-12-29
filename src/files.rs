@@ -1,4 +1,5 @@
 /*
+ * ip-to-asn-cc - IP to ASN/country lookups using RIR databases
  * Copyright 2026  Simon Arlott
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,7 +17,6 @@
  */
 
 use anyhow::{Error, anyhow, bail};
-use flate2::bufread::GzDecoder;
 use log::trace;
 use std::{
 	cmp::min,
@@ -57,32 +57,32 @@ impl From<&DataFile> for Download {
 
 const IP4_RISWHOIS_DUMP: DataFile = DataFile::RISwhois {
 	url: "https://www.ris.ripe.net/dumps/riswhoisdump.IPv4.gz",
-	filename: "riswhoisdump.IPv4.gz",
+	filename: "riswhoisdump.IPv4.zst",
 };
 const IP6_RISWHOIS_DUMP: DataFile = DataFile::RISwhois {
 	url: "https://www.ris.ripe.net/dumps/riswhoisdump.IPv6.gz",
-	filename: "riswhoisdump.IPv6.gz",
+	filename: "riswhoisdump.IPv6.zst",
 };
 
 const DELEGATED_AFRINIC: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-extended-latest",
-	filename: "delegated-afrinic-extended-latest.gz",
+	filename: "delegated-afrinic-extended-latest.zst",
 };
 const DELEGATED_APNIC: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.apnic.net/pub/apnic/stats/apnic/delegated-apnic-extended-latest",
-	filename: "delegated-apnic-extended-latest.gz",
+	filename: "delegated-apnic-extended-latest.zst",
 };
 const DELEGATED_ARIN: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest",
-	filename: "delegated-arin-extended-latest.gz",
+	filename: "delegated-arin-extended-latest.zst",
 };
 const DELEGATED_LACNIC: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-extended-latest",
-	filename: "delegated-lacnic-extended-latest.gz",
+	filename: "delegated-lacnic-extended-latest.zst",
 };
 const DELEGATED_RIPE: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.ripe.net/ripe/stats/delegated-ripencc-extended-latest",
-	filename: "delegated-ripencc-extended-latest.gz",
+	filename: "delegated-ripencc-extended-latest.zst",
 };
 
 pub const ALL_DATA_FILES: [DataFile; 7] = [
@@ -113,10 +113,10 @@ fn read_ris_whois_dump(
 	f: &mut impl FnMut(&DataRecord) -> Result<(), Error>,
 ) -> Result<(), Error> {
 	let filename = path.as_ref().join(filename);
-	let file = BufReader::new(
-		File::open(&filename).map_err(|err| anyhow!("{}: open: {err}", filename.display()))?,
-	);
-	let file = GzDecoder::new(file);
+	let file =
+		File::open(&filename).map_err(|err| anyhow!("{}: open: {err}", filename.display()))?;
+	let file = zstd::stream::read::Decoder::new(file)
+		.map_err(|err| anyhow!("{}: read: {err}", filename.display()))?;
 	let mut file = BufReader::new(file);
 	let mut line = String::new();
 	let mut line_number: usize = 0;
@@ -248,10 +248,10 @@ fn read_rir_delegated_extended(
 	f: &mut impl FnMut(&DataRecord) -> Result<(), Error>,
 ) -> Result<(), Error> {
 	let filename = path.as_ref().join(filename);
-	let file = BufReader::new(
-		File::open(&filename).map_err(|err| anyhow!("{}: open: {err}", filename.display()))?,
-	);
-	let file = GzDecoder::new(file);
+	let file =
+		File::open(&filename).map_err(|err| anyhow!("{}: open: {err}", filename.display()))?;
+	let file = zstd::stream::read::Decoder::new(file)
+		.map_err(|err| anyhow!("{}: read: {err}", filename.display()))?;
 	let mut file = csv::ReaderBuilder::new()
 		.has_headers(false)
 		.delimiter(b'|')

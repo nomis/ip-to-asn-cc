@@ -1,4 +1,5 @@
 /*
+ * ip-to-asn-cc - IP to ASN/country lookups using RIR databases
  * Copyright 2026  Simon Arlott
  *
  * This program is free software: you can redistribute it and/or modify
@@ -20,8 +21,7 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 use anyhow::{Error, anyhow};
-use flate2::Compression;
-use flate2::write::GzEncoder;
+use flate2::write::GzDecoder;
 use log::error;
 use log::info;
 use reqwest::blocking::Client;
@@ -43,9 +43,21 @@ fn download_one(path: impl AsRef<Path>, client: &Client, download: &Download) ->
 		.tempfile()
 		.map_err(|err| anyhow!("{}: open: {err}", temp_filename.display()))?;
 
-	let bytes_written = if !download.url.ends_with(".gz") && download.filename.ends_with(".gz") {
-		let file = BufWriter::new(&temp_file);
-		let mut file = GzEncoder::new(file, Compression::best());
+	assert!(download.filename.ends_with(".zst"));
+
+	let bytes_written = if download.url.ends_with(".zst") {
+		let mut file = BufWriter::new(&temp_file);
+		let bytes_written = response
+			.copy_to(&mut file)
+			.map_err(|err| anyhow!("{}: write: {err}", temp_filename.display()))?;
+
+		file.flush()
+			.map_err(|err| anyhow!("{}: flush: {err}", temp_filename.display()))?;
+
+		bytes_written
+	} else if download.url.ends_with(".gz") {
+		let file = zstd::stream::write::Encoder::new(&temp_file, 9)?.auto_finish();
+		let mut file = GzDecoder::new(file);
 		let bytes_written = response
 			.copy_to(&mut file)
 			.map_err(|err| anyhow!("{}: write: {err}", temp_filename.display()))?;
@@ -55,13 +67,13 @@ fn download_one(path: impl AsRef<Path>, client: &Client, download: &Download) ->
 
 		bytes_written
 	} else {
-		let mut file = BufWriter::new(&temp_file);
+		let mut file = zstd::stream::write::Encoder::new(&temp_file, 9)?;
 		let bytes_written = response
 			.copy_to(&mut file)
 			.map_err(|err| anyhow!("{}: write: {err}", temp_filename.display()))?;
 
-		file.flush()
-			.map_err(|err| anyhow!("{}: flush: {err}", temp_filename.display()))?;
+		file.finish()
+			.map_err(|err| anyhow!("{}: finish: {err}", temp_filename.display()))?;
 
 		bytes_written
 	};

@@ -1,3 +1,4 @@
+# ip-to-asn-cc - IP to ASN/country lookups using RIR databases
 # Copyright 2026  Simon Arlott
 #
 # This program is free software: you can redistribute it and/or modify
@@ -16,29 +17,36 @@
 # https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [package]
-name = "ip-to-asn"
-version = "0.0.0"
-description = "IP to ASN lookup"
+name = "ip-to-asn-cc"
+version = "2.0.0"
+description = "IP to ASN/country lookups using RIR databases"
 authors = ["Simon Arlott"]
 license = "GPL-3.0-or-later"
 edition = "2024"
+build = "build.rs"
 
 [package.metadata]
 copyright-years = "2026"
 
+[build-dependencies]
+anyhow = "1.0.105"
+cargo_metadata = "0.23.1"
+vergen-git2 = "10.2.1"
+
 [dependencies]
 anyhow = "1.0.105"
 arrayvec = "0.7.9"
-clap = { version = "4.6.10", features = ["derive", "help", "string", "wrap_help"] }
+clap = { version = "4.6.10", features = ["cargo", "derive", "env", "help", "string", "wrap_help"] }
 csv = "1.4.0"
 derive_more = { version = "2.1.1", features = ["constructor", "debug"] }
 duplicate = "2.0.1"
-flate2 = "1.1.11"
+flate2 = "1.2.0"
 log = "0.4.35"
 memmap2 = "0.9.12"
-reqwest = { version = "0.13.5", features = ["blocking", "brotli", "deflate", "gzip", "native-tls-no-alpn", "zstd"] }
+reqwest = { version = "0.13.6", features = ["blocking", "brotli", "deflate", "gzip", "native-tls-no-alpn", "zstd"] }
 static_assertions = "1.1.0"
 stderrlog = "0.6.0"
 tabular = { version = "0.2.0", default-features = false }
 tempfile = { version = "3.27.0", default-features = false }
 xdg = "3.0.0"
+zstd = "0.14.6"

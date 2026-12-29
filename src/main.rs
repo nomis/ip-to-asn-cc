@@ -1,4 +1,5 @@
 /*
+ * ip-to-asn-cc - IP to ASN/country lookups using RIR databases
  * Copyright 2026  Simon Arlott
  *
  * This program is free software: you can redistribute it and/or modify
@@ -93,6 +94,9 @@ fn main() -> ExitCode {
 	match match args.action {
 		Action::Download(_) => download::all_files(&args.database),
 		Action::Build(_) => database::build(&args.database),
+		Action::Update(_) => {
+			download::all_files(&args.database).and_then(|_| database::build(&args.database))
+		}
 		Action::Lookup(lookup_args) => lookup(&args.database, &lookup_args.address),
 	} {
 		Ok(_) => ExitCode::SUCCESS,
