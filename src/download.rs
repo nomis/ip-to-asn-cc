@@ -16,11 +16,12 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-use std::fs::{create_dir_all, remove_file};
+use std::fs::{create_dir_all, metadata, remove_file};
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
 use anyhow::{Error, anyhow};
+use fancy_duration::AsFancyDuration;
 use flate2::write::GzDecoder;
 use log::error;
 use log::info;
@@ -29,11 +30,26 @@ use reqwest::blocking::Client;
 use crate::files::{ALL_DATA_FILES, Download};
 
 fn download_one(path: impl AsRef<Path>, client: &Client, download: &Download) -> Result<(), Error> {
+	let filename = path.as_ref().join(download.filename);
+
+	if let Ok(metadata) = metadata(&filename)
+		&& metadata.is_file()
+		&& let Ok(modified) = metadata.modified()
+		&& let Ok(elapsed) = modified.elapsed()
+		&& elapsed < *download.update_frequency / 3
+	{
+		info!(
+			"Skipping {} (last downloaded {} ago)",
+			download.url,
+			elapsed.fancy_duration().truncate(2)
+		);
+		return Ok(());
+	}
+
 	info!("Downloading {}...", download.url);
 
 	let mut response = client.get(download.url).send()?;
 
-	let filename = path.as_ref().join(download.filename);
 	let temp_filename = path.as_ref().join(format!("{}.new", download.filename));
 	let _ = remove_file(&temp_filename);
 	let temp_file = tempfile::Builder::new()

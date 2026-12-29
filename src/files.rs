@@ -25,6 +25,7 @@ use std::{
 	net::{IpAddr, Ipv4Addr},
 	path::Path,
 	str::FromStr,
+	time::Duration,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -32,11 +33,13 @@ pub enum DataFile {
 	RISwhois {
 		url: &'static str,
 		filename: &'static str,
+		update_frequency: &'static Duration,
 	},
 
 	RIRdelegatedExtended {
 		url: &'static str,
 		filename: &'static str,
+		update_frequency: &'static Duration,
 	},
 }
 
@@ -44,13 +47,30 @@ pub enum DataFile {
 pub struct Download {
 	pub url: &'static str,
 	pub filename: &'static str,
+	pub update_frequency: &'static Duration,
 }
 
 impl From<&DataFile> for Download {
 	fn from(value: &DataFile) -> Self {
 		match value {
-			DataFile::RISwhois { url, filename } => Self { url, filename },
-			DataFile::RIRdelegatedExtended { url, filename } => Self { url, filename },
+			DataFile::RISwhois {
+				url,
+				filename,
+				update_frequency,
+			} => Self {
+				url,
+				filename,
+				update_frequency,
+			},
+			DataFile::RIRdelegatedExtended {
+				url,
+				filename,
+				update_frequency,
+			} => Self {
+				url,
+				filename,
+				update_frequency,
+			},
 		}
 	}
 }
@@ -58,15 +78,18 @@ impl From<&DataFile> for Download {
 const IP4_RISWHOIS_DUMP: DataFile = DataFile::RISwhois {
 	url: "https://www.ris.ripe.net/dumps/riswhoisdump.IPv4.gz",
 	filename: "riswhoisdump.IPv4.zst",
+	update_frequency: &Duration::from_hours(2),
 };
 const IP6_RISWHOIS_DUMP: DataFile = DataFile::RISwhois {
 	url: "https://www.ris.ripe.net/dumps/riswhoisdump.IPv6.gz",
 	filename: "riswhoisdump.IPv6.zst",
+	update_frequency: &Duration::from_hours(2),
 };
 
 const DELEGATED_NRO: DataFile = DataFile::RIRdelegatedExtended {
 	url: "https://ftp.ripe.net/pub/stats/ripencc/nro-stats/latest/nro-delegated-stats",
 	filename: "delegated-nro-extended-latest.zst",
+	update_frequency: &Duration::from_hours(24),
 };
 
 pub const ALL_DATA_FILES: [DataFile; 3] = [IP4_RISWHOIS_DUMP, IP6_RISWHOIS_DUMP, DELEGATED_NRO];
@@ -425,11 +448,17 @@ pub fn read(
 ) -> Result<(), Error> {
 	for data_file in ALL_DATA_FILES {
 		match data_file {
-			DataFile::RISwhois { url: _, filename } => read_ris_whois_dump(&path, filename, f)?,
+			DataFile::RISwhois {
+				url: _,
+				filename,
+				update_frequency: _,
+			} => read_ris_whois_dump(&path, filename, f)?,
 
-			DataFile::RIRdelegatedExtended { url: _, filename } => {
-				read_rir_delegated_extended(&path, filename, f)?
-			}
+			DataFile::RIRdelegatedExtended {
+				url: _,
+				filename,
+				update_frequency: _,
+			} => read_rir_delegated_extended(&path, filename, f)?,
 		}
 	}
 
