@@ -361,19 +361,30 @@ impl db_type {
 			.tempfile()
 			.map_err(|err| anyhow!("{}: open: {err}", temp_filename.display()))?;
 		let mut file = BufWriter::new(&temp_file);
+		let mut subnet_indexes = [0_u32; cidr_max + 1];
 
 		records.sort();
 
+		for record in &records {
+			subnet_indexes[record.subnet as usize] += 1;
+		}
+
+		file.write_all(unsafe {
+			slice::from_raw_parts(
+				(&subnet_indexes as *const u32) as *const u8,
+				size_of::<u32>() * subnet_indexes.len(),
+			)
+		})
+		.map_err(|err| anyhow!("{}: write: {err}", temp_filename.display()))?;
+
 		for record in records {
-			let data = unsafe {
+			file.write_all(unsafe {
 				slice::from_raw_parts(
 					(&record as *const record_type) as *const u8,
 					size_of::<record_type>(),
 				)
-			};
-
-			file.write_all(data)
-				.map_err(|err| anyhow!("{}: write: {err}", temp_filename.display()))?;
+			})
+			.map_err(|err| anyhow!("{}: write: {err}", temp_filename.display()))?;
 		}
 
 		file.flush()
