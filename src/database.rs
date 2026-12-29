@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-use anyhow::{Error, anyhow};
+use anyhow::{Error, anyhow, bail};
 use arrayvec::ArrayVec;
 use core::slice;
 use duplicate::duplicate_item;
@@ -69,8 +69,8 @@ impl PartialOrd for record_type {
 #[duplicate_item(record_type; [Ip4Record]; [Ip6Record])]
 impl Ord for record_type {
 	fn cmp(&self, other: &Self) -> Ordering {
-		match self.address.cmp(&other.address) {
-			Ordering::Equal => self.subnet.cmp(&other.subnet),
+		match self.subnet.cmp(&other.subnet) {
+			Ordering::Equal => self.address.cmp(&other.address),
 			ord => ord,
 		}
 	}
@@ -135,18 +135,16 @@ impl PartialOrd<ip_net_type> for record_type {
 	}
 }
 
+#[duplicate_item(
+	db_type record_type cidr_max;
+	[Ip4Database] [Ip4Record] [32];
+	[Ip6Database] [Ip6Record] [128];
+)]
 #[derive(Debug)]
-struct Ip4Database<'a> {
+struct db_type<'a> {
 	#[allow(unused)]
 	map: Mmap,
-	records: &'a [Ip4Record],
-}
-
-#[derive(Debug)]
-struct Ip6Database<'a> {
-	#[allow(unused)]
-	map: Mmap,
-	records: &'a [Ip6Record],
+	records: [&'a [record_type]; cidr_max + 1],
 }
 
 #[derive(Debug)]
@@ -189,12 +187,44 @@ impl db_type {
 		map.advise(Advice::Random)?;
 		map.advise(Advice::WillNeed)?;
 
-		let records = unsafe {
+		let index_size = size_of::<u32>() * cidr_max + 1;
+		let records_len = map
+			.len()
+			.checked_sub(index_size)
+			.ok_or_else(|| anyhow!("{}: file too short", path.as_ref().display()))?
+			/ size_of::<record_type>();
+
+		let subnet_indexes =
+			unsafe { slice::from_raw_parts(map.as_ref().as_ptr().cast::<u32>(), cidr_max + 1) };
+		let all_records = unsafe {
 			slice::from_raw_parts(
-				map.as_ref().as_ptr().cast::<record_type>(),
-				map.len() / size_of::<record_type>(),
+				map.as_ref()
+					.as_ptr()
+					.wrapping_add(index_size)
+					.cast::<record_type>(),
+				records_len,
 			)
 		};
+		let mut subnet_before = 0;
+		let records = (0..=cidr_max)
+			.map(|subnet| -> Result<_, Error> {
+				let subnet_after = subnet_before + subnet_indexes[subnet] as usize;
+
+				if subnet_before >= records_len || subnet_after > records_len {
+					bail!(
+						"{}: invalid subnet {subnet} range {subnet_before}..{subnet_after}",
+						path.as_ref().display()
+					);
+				}
+
+				let subnet_records = &all_records[subnet_before..subnet_after];
+
+				subnet_before += subnet_indexes[subnet] as usize;
+				Ok(subnet_records)
+			})
+			.collect::<Result<ArrayVec<_, { cidr_max + 1 }>, _>>()?
+			.into_inner()
+			.unwrap();
 
 		Ok(Self { map, records })
 	}
@@ -246,18 +276,15 @@ impl db_type {
 		ip_net: &ip_net_type,
 		f: &mut impl FnMut(&record_type),
 	) -> Result<(), Error> {
-		if let Ok(index) = self
-			.records
-			.binary_search_by(|v| v.partial_cmp(ip_net).unwrap())
-		{
-			let before = self
-				.records
+		let records = self.records[ip_net.subnet as usize];
+
+		if let Ok(index) = records.binary_search_by(|v| v.partial_cmp(ip_net).unwrap()) {
+			let before = records
 				.iter()
 				.take(index + 1)
 				.rev()
 				.take_while(|record| *record == ip_net);
-			let after = self
-				.records
+			let after = records
 				.iter()
 				.skip(index + 1)
 				.take_while(|record| *record == ip_net);
