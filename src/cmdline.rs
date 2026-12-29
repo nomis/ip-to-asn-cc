@@ -81,7 +81,7 @@ pub struct LookupArgs {
 }
 
 fn default_database_path() -> OsStr {
-	xdg::BaseDirectories::with_prefix(env!("CARGO_CRATE_NAME"))
+	xdg::BaseDirectories::with_prefix(env!("CARGO_CRATE_NAME").replace("_", "-"))
 		.get_state_home()
 		.unwrap_or(PathBuf::from("."))
 		.as_os_str()

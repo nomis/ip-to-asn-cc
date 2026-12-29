@@ -64,36 +64,12 @@ const IP6_RISWHOIS_DUMP: DataFile = DataFile::RISwhois {
 	filename: "riswhoisdump.IPv6.zst",
 };
 
-const DELEGATED_AFRINIC: DataFile = DataFile::RIRdelegatedExtended {
-	url: "https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-extended-latest",
-	filename: "delegated-afrinic-extended-latest.zst",
-};
-const DELEGATED_APNIC: DataFile = DataFile::RIRdelegatedExtended {
-	url: "https://ftp.apnic.net/pub/apnic/stats/apnic/delegated-apnic-extended-latest",
-	filename: "delegated-apnic-extended-latest.zst",
-};
-const DELEGATED_ARIN: DataFile = DataFile::RIRdelegatedExtended {
-	url: "https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest",
-	filename: "delegated-arin-extended-latest.zst",
-};
-const DELEGATED_LACNIC: DataFile = DataFile::RIRdelegatedExtended {
-	url: "https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-extended-latest",
-	filename: "delegated-lacnic-extended-latest.zst",
-};
-const DELEGATED_RIPE: DataFile = DataFile::RIRdelegatedExtended {
-	url: "https://ftp.ripe.net/ripe/stats/delegated-ripencc-extended-latest",
-	filename: "delegated-ripencc-extended-latest.zst",
+const DELEGATED_NRO: DataFile = DataFile::RIRdelegatedExtended {
+	url: "https://ftp.ripe.net/pub/stats/ripencc/nro-stats/latest/nro-delegated-stats",
+	filename: "delegated-nro-extended-latest.zst",
 };
 
-pub const ALL_DATA_FILES: [DataFile; 7] = [
-	IP4_RISWHOIS_DUMP,
-	IP6_RISWHOIS_DUMP,
-	DELEGATED_AFRINIC,
-	DELEGATED_APNIC,
-	DELEGATED_ARIN,
-	DELEGATED_LACNIC,
-	DELEGATED_RIPE,
-];
+pub const ALL_DATA_FILES: [DataFile; 3] = [IP4_RISWHOIS_DUMP, IP6_RISWHOIS_DUMP, DELEGATED_NRO];
 
 pub const IP4_DATABASE: &str = "ip-to-asn-cc_0_IPv4.db";
 pub const IP6_DATABASE: &str = "ip-to-asn-cc_0_IPv6.db";
@@ -273,7 +249,7 @@ fn read_rir_delegated_extended(
 	}
 
 	if let Some(version) = header.get(0) {
-		if version != "2" && !version.starts_with("2.") {
+		if version != "2" {
 			bail!(
 				"{}:{}: unsupported version",
 				filename.display(),
@@ -288,26 +264,8 @@ fn read_rir_delegated_extended(
 		);
 	}
 
-	let registry = header.get(1);
-
-	if registry.is_none() {
-		bail!(
-			"{}:{}: missing registry",
-			filename.display(),
-			header.position().unwrap().line()
-		);
-	}
-
 	for row in file.records() {
 		let row = row.map_err(|err| anyhow!("{}: read: {err}", filename.display()))?;
-
-		if row.get(0) != registry {
-			bail!(
-				"{}:{}: registry mismatch",
-				filename.display(),
-				row.position().unwrap().line()
-			);
-		}
 
 		if let Some(record_type) = row.get(2) {
 			match record_type {
@@ -364,7 +322,7 @@ fn read_rir_delegated_extended(
 						)
 					})?;
 
-					if country.is_empty() || status == "reserved" {
+					if country.is_empty() || status == "available" || status == "reserved" {
 						continue;
 					}
 
