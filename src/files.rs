@@ -19,7 +19,7 @@ use anyhow::{Error, anyhow, bail};
 use flate2::bufread::GzDecoder;
 use log::trace;
 use std::{
-	cmp::{max, min},
+	cmp::min,
 	fs::File,
 	io::{BufRead, BufReader},
 	net::{IpAddr, Ipv4Addr},
@@ -172,7 +172,7 @@ fn read_ris_whois_dump(
 				f(&DataRecord {
 					ip_address,
 					subnet,
-					count: Some(max(count, u16::MAX as u32) as u16),
+					count: Some(min(count, u16::MAX as u32) as u16),
 					asn: Some(origin),
 					country_code: None,
 				})

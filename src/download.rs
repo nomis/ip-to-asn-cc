@@ -91,8 +91,8 @@ pub fn all_files(path: impl AsRef<Path>) -> Result<(), Error> {
 				false
 			}
 		})
-		.fold((0, 0), |acc, e| {
-			(acc.0 + if e { 1 } else { 0 }, acc.1 + if e { 0 } else { 1 })
+		.fold((0_u32, 0_u32), |acc, e| {
+			(acc.0 + e as u32, acc.1 + !e as u32)
 		});
 
 	if failures > 0 {

@@ -151,15 +151,30 @@ struct Ip6Database<'a> {
 
 #[derive(Debug)]
 pub struct IpLookup {
-	pub asn: Vec<u32>,
-	pub country: Option<String>,
+	pub asn: Vec<IpLookupAsn>,
+	pub country: Vec<IpLookupCountry>,
+}
+
+#[derive(Debug)]
+pub struct IpLookupAsn {
+	pub address: IpAddr,
+	pub subnet: u8,
+	pub origin: u32,
+	pub peer_count: u16,
+}
+
+#[derive(Debug)]
+pub struct IpLookupCountry {
+	pub address: IpAddr,
+	pub subnet: u8,
+	pub code: String,
 }
 
 // RIR delegations can go below /24 for IPv4 assignments
 #[duplicate_item(
-	db_type db_file ip_addr_type record_type ip_net_type cidr_max cidr_from cidr_to;
-	[Ip4Database<'_>] [IP4_DATABASE] [Ipv4Addr] [Ip4Record] [Ip4Net] [32] [7] [32];
-	[Ip6Database<'_>] [IP6_DATABASE] [Ipv6Addr] [Ip6Record] [Ip6Net] [128] [8] [64];
+	db_type db_file ip_addr_type record_type ip_net_type cidr_max cidr_from cidr_to cidr_to_asn;
+	[Ip4Database<'_>] [IP4_DATABASE] [Ipv4Addr] [Ip4Record] [Ip4Net] [32] [7] [32] [24];
+	[Ip6Database<'_>] [IP6_DATABASE] [Ipv6Addr] [Ip6Record] [Ip6Net] [128] [8] [64] [64];
 )]
 impl db_type {
 	fn new(path: impl AsRef<Path>) -> Result<Self, Error> {
@@ -265,29 +280,49 @@ impl db_type {
 	}
 
 	fn lookup(&self, ip_address: &ip_addr_type) -> Result<IpLookup, Error> {
-		let mut asns = Vec::<u32>::new();
-		let mut country: Option<String> = None;
+		let mut asns = Vec::<IpLookupAsn>::new();
+		let mut countries = Vec::<IpLookupCountry>::new();
 		let mut unique_asns = HashSet::<u32>::new();
+		let mut unique_countries = HashSet::<String>::new();
 
 		self.for_matches(ip_address, &mut |record| match record.data() {
 			Some(IpData::AutonomousSystemNumber(number)) => {
-				if !unique_asns.contains(&number) {
-					asns.push(number);
-					unique_asns.insert(number);
+				if record.subnet <= cidr_to_asn {
+					if !unique_asns.contains(&number) {
+						let asn = IpLookupAsn {
+							address: ip_addr_type::from_octets(record.address).into(),
+							subnet: record.subnet,
+							origin: number,
+							peer_count: record.count,
+						};
+
+						asns.push(asn);
+						unique_asns.insert(number);
+					}
 				}
 			}
 
 			#[allow(clippy::collapsible_match)]
 			Some(IpData::CountryCode(code)) => {
-				if country.is_none() {
-					country = Some(code);
+				if !unique_countries.contains(&code) {
+					let country = IpLookupCountry {
+						address: ip_addr_type::from_octets(record.address).into(),
+						subnet: record.subnet,
+						code: code.clone(),
+					};
+
+					countries.push(country);
+					unique_countries.insert(code);
 				}
 			}
 
 			None => {}
 		})?;
 
-		Ok(IpLookup { asn: asns, country })
+		Ok(IpLookup {
+			asn: asns,
+			country: countries,
+		})
 	}
 
 	fn write(path: impl AsRef<Path>, records: &Vec<record_type>) -> Result<(), Error> {
