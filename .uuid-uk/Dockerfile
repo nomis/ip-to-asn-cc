@@ -9,7 +9,7 @@ RUN \
 	--mount=type=cache,sharing=locked,target=/var/cache/apt,id=debian-trixie-var-cache-apt \
 	--mount=type=cache,sharing=locked,target=/var/lib/apt,id=debian-trixie-var-lib-apt \
 	apt-get update && apt-get install -y \
-		build-essential rustup git \
+		build-essential rustup pkg-config git \
 		libssl-dev
 
 
