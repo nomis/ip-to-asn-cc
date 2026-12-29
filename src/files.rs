@@ -95,8 +95,8 @@ pub const ALL_DATA_FILES: [DataFile; 7] = [
 	DELEGATED_RIPE,
 ];
 
-pub const IP4_DATABASE: &str = "ip-to-asn-cc.IPv4.db";
-pub const IP6_DATABASE: &str = "ip-to-asn-cc.IPv6.db";
+pub const IP4_DATABASE: &str = "ip-to-asn-cc_0_IPv4.db";
+pub const IP6_DATABASE: &str = "ip-to-asn-cc_0_IPv6.db";
 
 #[derive(Debug)]
 pub struct DataRecord {

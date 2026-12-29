@@ -29,18 +29,14 @@ use std::process::ExitCode;
 
 fn lookup(path: impl AsRef<Path>, ip_address: &IpAddr) -> Result<(), Error> {
 	database::lookup(path, ip_address).map(|lookup| {
-		let country = match lookup.country {
-			Some(country) => country,
-			None => "ZZ".to_owned(),
-		};
-		let asns = lookup
-			.asn
-			.iter()
-			.map(|asn| format!("AS{}", asn))
-			.collect::<Vec<String>>()
-			.join(" ");
+		if let Some(code) = lookup.country {
+			println!("country: {code}");
+			println!();
+		}
 
-		println!("{}\t{}", country, asns);
+		for asn in lookup.asn {
+			println!("origin: AS{asn}");
+		}
 	})
 }
 
