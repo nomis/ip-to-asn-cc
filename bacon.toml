@@ -1,0 +1,5 @@
+[jobs.run]
+command = ["sh", "-c", "cargo run -- . 2a04:5d00:70:1:1234:5678:90ab:cdef"]
+need_stdout = true
+allow_warnings = true
+show_command_error_code = true
