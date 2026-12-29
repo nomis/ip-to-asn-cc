@@ -25,7 +25,10 @@ pipeline {
 			label "Linux && Docker"
 			dir ".uuid-uk"
 			filename "Dockerfile"
-			args "--mount source=user-cache-debian-trixie-cargo,target=/home/user/.cargo --mount source=user-state-ip-to-asn-cc,target=/home/user/.local/state/ip-to-asn-cc"
+			args (
+				"--mount source=user-cache-debian-trixie-cargo,target=/home/user/.cargo"
+				+ " --mount source=user-state-ip-to-asn-cc,target=/home/user/.local/state/ip-to-asn-cc"
+			)
 		}
 	}
 	triggers {
