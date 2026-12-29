@@ -26,7 +26,7 @@ use std::str::FromStr;
 	about = clap::crate_description!(),
 	author = clap::crate_authors!(", "),
 	help_template = "{before-help}{usage-heading} {usage}\n{about-section}\n{all-args}{after-help}",
-		version = match env!("VERGEN_GIT_DESCRIBE") {
+	version = match env!("VERGEN_GIT_DESCRIBE") {
 		"" | "VERGEN_IDEMPOTENT_OUTPUT" => clap::crate_version!(),
 		value => env!("VERGEN_GIT_DESCRIBE"),
 	}.to_owned() + "\n"
@@ -81,7 +81,7 @@ pub struct LookupArgs {
 }
 
 fn default_database_path() -> OsStr {
-	xdg::BaseDirectories::with_prefix(env!("CARGO_CRATE_NAME").replace("_", "-"))
+	xdg::BaseDirectories::with_prefix(env!("CARGO_PKG_NAME"))
 		.get_state_home()
 		.unwrap_or(PathBuf::from("."))
 		.as_os_str()

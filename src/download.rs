@@ -104,7 +104,13 @@ fn download_one(path: impl AsRef<Path>, client: &Client, download: &Download) ->
 }
 
 pub fn all_files(path: impl AsRef<Path>) -> Result<(), Error> {
-	let client = Client::builder().build()?;
+	let version = match env!("VERGEN_GIT_DESCRIBE") {
+		"" | "VERGEN_IDEMPOTENT_OUTPUT" => clap::crate_version!(),
+		_ => env!("VERGEN_GIT_DESCRIBE"),
+	}
+	.to_owned();
+	let user_agent = format!("uk.uuid.{}/{}", env!("CARGO_PKG_NAME"), version);
+	let client = Client::builder().user_agent(user_agent).build()?;
 
 	create_dir_all(&path).map_err(|err| anyhow!("{}: mkdir: {err}", path.as_ref().display()))?;
 
