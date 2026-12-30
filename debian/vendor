@@ -1,0 +1,22 @@
+#!/bin/bash
+set -e
+
+VERSION="${1:?version}"
+
+cd "$(dirname "$0")"/..
+rm -rf ../ip-to-asn-cc_"$VERSION"/
+
+git archive --prefix=ip-to-asn-cc_"$VERSION"/ "$VERSION" | tar -C .. -x
+cd ../ip-to-asn-cc_"$VERSION"/
+
+QUILT_PATCHES=debian/patches quilt push -a
+cargo-1.91 vendor --locked --versioned-dirs vendor/ > Cargo.toml.vendor
+QUILT_PATCHES=debian/patches quilt pop -a
+rm -rf .pc
+cat Cargo.toml.vendor >> Cargo.toml
+rm -f Cargo.toml.vendor
+cd ..
+
+rm -f ip-to-asn-cc_"$VERSION".orig.tar ip-to-asn-cc_"$VERSION".orig.tar.gz
+tar --owner=0 --group=0 --numeric-owner -f ip-to-asn-cc_"$VERSION".orig.tar -c ip-to-asn-cc_"$VERSION"/
+gzip -9v ip-to-asn-cc_"$VERSION".orig.tar
