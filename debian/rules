@@ -1,0 +1,7 @@
+#!/usr/bin/make -f
+
+%:
+	RUSTC_BOOTSTRAP=1 CARGO=cargo-1.91 dh $@
+
+override_dh_auto_install:
+	RUSTC_BOOTSTRAP=1 CARGO=cargo-1.91 PREFIX=/usr dh_auto_install --destdir=debian/tmp

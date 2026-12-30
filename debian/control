@@ -1,0 +1,14 @@
+Source: ip-to-asn-cc
+Section: misc
+Priority: optional
+Maintainer: Simon Arlott <ubuntu@sa.me.uk>
+Build-Depends: debhelper (>= 13), rustc (=1.91), cargo (=1.91)
+Standards-Version: 4.6.0
+
+Package: ip-to-asn-cc
+Architecture: any
+Multi-Arch: foreign
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: IP to ASN/country lookup
+ Rust application for performing IP to ASN/country lookups using RISwhois
+ dumps and RIR allocation and assignment reports

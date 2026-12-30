@@ -1,0 +1,6 @@
+debhelper-build-stamp
+files
+tmp/
+ip-to-asn-cc/
+ip-to-asn-cc.debhelper.log
+ip-to-asn-cc.substvars
