@@ -1,5 +1,6 @@
 .PHONY: default debug release dev format clippy clean install
 
+CARGO ?= cargo
 PREFIX ?= /usr/local
 
 default: debug
@@ -9,24 +10,24 @@ target:
 	mkdir -p target
 
 debug: | target
-	cargo build
+	$(CARGO) build
 
 release: | target
-	cargo build --release
+	$(CARGO) build --release
 
 dev: format clippy
 
 format: | target
-	cargo fmt --verbose
+	$(CARGO) fmt --verbose
 
 clippy: | target
-	cargo clippy
+	$(CARGO) clippy
 
 clean:
 	rm -rf target
-	cargo clean
+	$(CARGO) clean
 
 install: release
 	# This rebuilds everything again...
-	#DESTDIR= cargo install --path . --no-track --root $(DESTDIR)$(PREFIX)
+	#DESTDIR= $(CARGO) install --path . --no-track --root $(DESTDIR)$(PREFIX)
 	install -D target/release/ip-to-asn-cc $(DESTDIR)$(PREFIX)/bin/ip-to-asn-cc
