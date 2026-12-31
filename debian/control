@@ -2,7 +2,7 @@ Source: ip-to-asn-cc
 Section: misc
 Priority: optional
 Maintainer: Simon Arlott <ubuntu@sa.me.uk>
-Build-Depends: debhelper (>= 13), rustc-1.91, cargo-1.91
+Build-Depends: debhelper (>= 13), rustc-1.91, cargo-1.91, libssl-dev
 Standards-Version: 4.6.0
 
 Package: ip-to-asn-cc

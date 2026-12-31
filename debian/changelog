@@ -1,5 +1,5 @@
-ip-to-asn-cc (2.0.1-0) jammy; urgency=medium
+ip-to-asn-cc (2.0.2-0) jammy; urgency=medium
 
   * Initial release
 
- -- Simon Arlott <ubuntu@sa.me.uk>  Wed, 30 Dec 2026 17:55:45 +0000
+ -- Simon Arlott <ubuntu@sa.me.uk>  Thu, 31 Dec 2026 10:44:15 +0000
