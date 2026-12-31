@@ -1,3 +1,9 @@
+ip-to-asn-cc (2.0.4-0) jammy; urgency=medium
+
+  * Fix permissions on data files
+
+ -- Simon Arlott <ubuntu@sa.me.uk>  Thu, 31 Dec 2026 13:53:29 +0000
+
 ip-to-asn-cc (2.0.2-2) jammy; urgency=medium
 
   * Initial release

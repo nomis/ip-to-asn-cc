@@ -24,9 +24,10 @@ use log::{Level, debug, log_enabled, trace};
 use memmap2::{Advice, Mmap};
 use static_assertions::const_assert_eq;
 use std::cmp::{Ordering, Reverse};
-use std::fs::remove_file;
+use std::fs::{Permissions, remove_file};
 use std::io::{BufWriter, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::{collections::HashSet, fs::File};
 
@@ -363,6 +364,7 @@ impl db_type {
 			.prefix(&temp_filename)
 			.suffix("")
 			.rand_bytes(0)
+			.permissions(Permissions::from_mode(0o666))
 			.tempfile()
 			.map_err(|err| anyhow!("{}: open: {err}", temp_filename.display()))?;
 		let mut file = BufWriter::new(&temp_file);

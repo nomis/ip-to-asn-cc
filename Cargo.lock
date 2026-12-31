@@ -1014,7 +1014,7 @@ dependencies = [
 
 [[package]]
 name = "ip-to-asn-cc"
-version = "2.0.1"
+version = "2.0.4"
 dependencies = [
  "anyhow",
  "arrayvec",

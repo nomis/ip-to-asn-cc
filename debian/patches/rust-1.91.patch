@@ -1,12 +1,11 @@
-diff --git a/Cargo.lock b/Cargo.lock
-index 6b54139..4401123 100644
---- a/Cargo.lock
-+++ b/Cargo.lock
-@@ -167,29 +167,6 @@ version = "2.13.3"
- source = "registry+https://github.com/rust-lang/crates.io-index"
+Index: ip-to-asn-cc/Cargo.lock
+===================================================================
+--- ip-to-asn-cc.orig/Cargo.lock
++++ ip-to-asn-cc/Cargo.lock
+@@ -168,29 +168,6 @@ source = "registry+https://github.com/ru
  checksum = "3b5a669bcc736fea33ebf6dd91582933f8a3a409fec6b08e0a36d401736a86a6"
  
--[[package]]
+ [[package]]
 -name = "bon"
 -version = "3.11.0"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -29,9 +28,10 @@ index 6b54139..4401123 100644
 - "syn 3.0.12",
 -]
 -
- [[package]]
+-[[package]]
  name = "brotli"
  version = "9.1.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
 @@ -234,9 +211,9 @@ dependencies = [
  
  [[package]]
@@ -44,11 +44,10 @@ index 6b54139..4401123 100644
  dependencies = [
   "serde",
   "serde_core",
-@@ -441,46 +418,6 @@ dependencies = [
-  "memchr",
+@@ -442,46 +419,6 @@ dependencies = [
  ]
  
--[[package]]
+ [[package]]
 -name = "darling"
 -version = "0.24.1"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -88,14 +87,14 @@ index 6b54139..4401123 100644
 -source = "registry+https://github.com/rust-lang/crates.io-index"
 -checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 -
- [[package]]
+-[[package]]
  name = "derive_more"
  version = "2.1.1"
-@@ -702,17 +639,6 @@ dependencies = [
-  "wasm-bindgen",
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -703,17 +640,6 @@ dependencies = [
  ]
  
--[[package]]
+ [[package]]
 -name = "git2"
 -version = "0.22.0"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -106,22 +105,23 @@ index 6b54139..4401123 100644
 - "libgit2-sys",
 -]
 -
- [[package]]
+-[[package]]
  name = "h2"
  version = "0.4.21"
-@@ -975,12 +901,6 @@ dependencies = [
-  "zerovec",
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -976,12 +902,6 @@ dependencies = [
  ]
  
--[[package]]
+ [[package]]
 -name = "ident_case"
 -version = "1.0.1"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
 -checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 -
- [[package]]
+-[[package]]
  name = "idna"
  version = "1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
 @@ -1032,7 +952,6 @@ dependencies = [
   "stderrlog",
   "tabular",
@@ -130,11 +130,10 @@ index 6b54139..4401123 100644
   "xdg",
   "zstd",
  ]
-@@ -1148,30 +1067,6 @@ version = "0.2.192"
- source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1149,30 +1068,6 @@ source = "registry+https://github.com/ru
  checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
  
--[[package]]
+ [[package]]
 -name = "libgit2-sys"
 -version = "0.19.0+2.0.0"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -158,27 +157,27 @@ index 6b54139..4401123 100644
 - "vcpkg",
 -]
 -
- [[package]]
+-[[package]]
  name = "linux-raw-sys"
  version = "0.12.1"
-@@ -1261,12 +1156,6 @@ dependencies = [
-  "tempfile",
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1262,12 +1157,6 @@ dependencies = [
  ]
  
--[[package]]
+ [[package]]
 -name = "num-conv"
 -version = "0.2.2"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
 -checksum = "521739c6d2bac4aa25192232afe6841231376b2b26d4d9fae5ecf8ca5772e441"
 -
- [[package]]
+-[[package]]
  name = "num-traits"
  version = "0.2.19"
-@@ -1276,15 +1165,6 @@ dependencies = [
-  "autocfg",
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1277,15 +1166,6 @@ dependencies = [
  ]
  
--[[package]]
+ [[package]]
 -name = "num_threads"
 -version = "0.1.8"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -187,14 +186,14 @@ index 6b54139..4401123 100644
 - "libc",
 -]
 -
- [[package]]
+-[[package]]
  name = "once_cell"
  version = "1.21.4"
-@@ -1367,22 +1247,6 @@ dependencies = [
-  "zerovec",
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1368,22 +1248,6 @@ dependencies = [
  ]
  
--[[package]]
+ [[package]]
 -name = "powerfmt"
 -version = "0.2.1"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -210,14 +209,14 @@ index 6b54139..4401123 100644
 - "syn 3.0.12",
 -]
 -
- [[package]]
+-[[package]]
  name = "proc-macro2"
  version = "1.0.113"
-@@ -2018,38 +1882,6 @@ dependencies = [
-  "cfg-if",
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -2019,38 +1883,6 @@ dependencies = [
  ]
  
--[[package]]
+ [[package]]
 -name = "time"
 -version = "0.3.55"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -249,14 +248,14 @@ index 6b54139..4401123 100644
 - "time-core",
 -]
 -
- [[package]]
+-[[package]]
  name = "tinystr"
  version = "0.8.5"
-@@ -2244,44 +2076,6 @@ version = "0.2.15"
  source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -2245,44 +2077,6 @@ source = "registry+https://github.com/ru
  checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
  
--[[package]]
+ [[package]]
 -name = "vergen"
 -version = "10.2.1"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -294,13 +293,14 @@ index 6b54139..4401123 100644
 - "rustversion",
 -]
 -
- [[package]]
+-[[package]]
  name = "version_check"
  version = "0.9.5"
-diff --git a/Cargo.toml b/Cargo.toml
-index b898c68..986ccb4 100644
---- a/Cargo.toml
-+++ b/Cargo.toml
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+Index: ip-to-asn-cc/Cargo.toml
+===================================================================
+--- ip-to-asn-cc.orig/Cargo.toml
++++ ip-to-asn-cc/Cargo.toml
 @@ -31,7 +31,6 @@ copyright-years = "2026"
  [build-dependencies]
  anyhow = "1.0.105"
@@ -309,10 +309,10 @@ index b898c68..986ccb4 100644
  
  [dependencies]
  anyhow = "1.0.105"
-diff --git a/build.rs b/build.rs
-index f889771..3990cb2 100644
---- a/build.rs
-+++ b/build.rs
+Index: ip-to-asn-cc/build.rs
+===================================================================
+--- ip-to-asn-cc.orig/build.rs
++++ ip-to-asn-cc/build.rs
 @@ -16,8 +16,6 @@
   * along with this program.  If not, see <http://www.gnu.org/licenses/>.
   */
@@ -331,10 +331,10 @@ index f889771..3990cb2 100644
 -	Emitter::default().add_instructions(&git2)?.emit()
 +	Ok(())
  }
-diff --git a/src/cmdline.rs b/src/cmdline.rs
-index e5c6972..8ad37d4 100644
---- a/src/cmdline.rs
-+++ b/src/cmdline.rs
+Index: ip-to-asn-cc/src/cmdline.rs
+===================================================================
+--- ip-to-asn-cc.orig/src/cmdline.rs
++++ ip-to-asn-cc/src/cmdline.rs
 @@ -26,10 +26,7 @@ use std::str::FromStr;
  	about = clap::crate_description!(),
  	author = clap::crate_authors!(", "),
@@ -347,11 +347,11 @@ index e5c6972..8ad37d4 100644
  	+ "Copyright " + env!("COPYRIGHT_YEARS") + "  " + clap::crate_authors!(", ") + "\n"
  	+ "Licence GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.\n"
  	+ "This program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by law.\n"
-diff --git a/src/download.rs b/src/download.rs
-index c9447a6..b703cbb 100644
---- a/src/download.rs
-+++ b/src/download.rs
-@@ -104,11 +104,7 @@ fn download_one(path: impl AsRef<Path>, client: &Client, download: &Download) ->
+Index: ip-to-asn-cc/src/download.rs
+===================================================================
+--- ip-to-asn-cc.orig/src/download.rs
++++ ip-to-asn-cc/src/download.rs
+@@ -105,11 +105,7 @@ fn download_one(path: impl AsRef<Path>,
  }
  
  pub fn all_files(path: impl AsRef<Path>) -> Result<(), Error> {
@@ -364,10 +364,10 @@ index c9447a6..b703cbb 100644
  	let user_agent = format!("uk.uuid.{}/{}", env!("CARGO_PKG_NAME"), version);
  	let client = Client::builder().user_agent(user_agent).build()?;
  
-diff --git a/src/main.rs b/src/main.rs
-index 27603f6..20f7467 100644
---- a/src/main.rs
-+++ b/src/main.rs
+Index: ip-to-asn-cc/src/main.rs
+===================================================================
+--- ip-to-asn-cc.orig/src/main.rs
++++ ip-to-asn-cc/src/main.rs
 @@ -16,6 +16,8 @@
   * along with this program.  If not, see <http://www.gnu.org/licenses/>.
   */

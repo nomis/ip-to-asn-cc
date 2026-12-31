@@ -18,7 +18,7 @@
 
 [package]
 name = "ip-to-asn-cc"
-version = "2.0.1"
+version = "2.0.4"
 description = "IP to ASN/country lookups using RIR databases"
 authors = ["Simon Arlott"]
 license = "GPL-3.0-or-later"

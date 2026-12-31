@@ -16,8 +16,9 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-use std::fs::{create_dir_all, metadata, remove_file};
+use std::fs::{Permissions, create_dir_all, metadata, remove_file};
 use std::io::{BufWriter, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use anyhow::{Error, anyhow};
@@ -56,6 +57,7 @@ fn download_one(path: impl AsRef<Path>, client: &Client, download: &Download) ->
 		.prefix(&temp_filename)
 		.suffix("")
 		.rand_bytes(0)
+		.permissions(Permissions::from_mode(0o666))
 		.tempfile()
 		.map_err(|err| anyhow!("{}: open: {err}", temp_filename.display()))?;
 
